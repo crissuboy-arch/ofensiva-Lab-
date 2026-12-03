@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Código sem interface: não deve gerar classes CSS. */
+@source not "./lib";
+@source not "../tests";
+@source not "../docs";
+@source not "../supabase";
+
 @theme {
   --color-grafite-profundo: #15171C;
   --color-superficie-cartao: #24262E;
