@@ -1,7 +1,9 @@
 # Etapa 2 — Supabase e persistência: diagnóstico e plano
 
-**Estado:** proposta preparada localmente. Nada foi criado nem aplicado no Supabase.
-O ficheiro SQL em `supabase/migrations/` aguarda aprovação.
+**Estado:** esquema aprovado em 2026-12-03 e aplicado manualmente pelo utilizador no
+SQL Editor do projeto `zcxnozywfwzgsotvgtad`.
+Verificação remota pendente: `npm run check:remote`, que precisa de `.env.local`.
+A app continua a usar apenas o `localStorage` (`VITE_SUPABASE_ENABLED=false`).
 
 ---
 
