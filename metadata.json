@@ -1,0 +1,6 @@
+{
+  "name": "RADAR — Fábrica de Ofertas IA",
+  "description": "Plataforma de inteligência competitiva, mineração de ofertas Low Ticket, concepção de mecanismos únicos e criação de funis de vendas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

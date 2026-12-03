@@ -1,0 +1,772 @@
+<!DOCTYPE html><html lang="pt"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RADAR — Fábrica de Ofertas IA | Visão Geral</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="47bf4bd6c95571d5===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'grafite-profundo': '#15171C',
+        'superficie-cartao': '#24262E',
+        'vermelho-coral': '#FF5A4E',
+        'branco-suave': '#F5F5F2',
+        'verde-lima': '#B8FF65',
+        'primary': '#FF5A4E',
+        'on-primary': '#15171C',
+        'primary-container': '#410002',
+        'on-primary-container': '#FFDAD6',
+        'positive': '#B8FF65',
+        'on-positive': '#15171C',
+        'positive-container': '#1E3700',
+        'on-positive-container': '#B8FF65',
+        'surface': '#15171C',
+        'surface-container-low': '#1C1E25',
+        'surface-container': '#24262E',
+        'surface-container-high': '#2E3036',
+        'on-surface': '#F5F5F2',
+        'on-surface-variant': '#AAABB1',
+        'outline': '#5D5E64',
+        'outline-variant': '#2E3036',
+        'error': '#FF897D',
+        'on-error': '#410002',
+        'error-container': '#690005',
+        'on-error-container': '#FFDAD6',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '28px',
+      },
+      fontFamily: {
+        'display': ['"Archivo"', 'sans-serif'],
+        'headline': ['"Archivo"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+
+  <div class="min-h-screen flex bg-surface text-on-surface relative">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-surface/80 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 min-h-screen bg-surface-container-low border-r border-outline-variant flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-surface-enter ease-surface-enter shrink-0">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between px-2 pt-1">
+          <a href="#" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" class="shrink-0">
+              <circle cx="14" cy="14" r="12" stroke="#2E3036" stroke-width="1.5"></circle>
+              <circle cx="14" cy="14" r="7.5" stroke="#5D5E64" stroke-width="1.25"></circle>
+              <line x1="14" y1="14" x2="21.5" y2="6.5" stroke="#FF5A4E" stroke-width="1.75" stroke-linecap="round"></line>
+              <circle cx="14" cy="14" r="2.25" fill="#F5F5F2"></circle>
+              <circle cx="21.5" cy="6.5" r="2" fill="#FF5A4E"></circle>
+            </svg>
+            <div class="flex flex-col">
+              <span class="font-headline text-headline-md text-on-surface tracking-tight leading-none">RADAR</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tracking-wider uppercase mt-0.5">Fábrica de Ofertas IA</span>
+            </div>
+          </a>
+          <button id="close-sidebar-btn" type="button" aria-label="Fechar menu" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation (12 items) -->
+        <nav aria-label="Navegação principal" class="flex flex-col gap-gutter-xs">
+          <a href="#" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2 rounded bg-surface-container text-on-surface border border-outline-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">radar</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Visão Geral</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Calendário Sazonal</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_search</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Mineração de Ofertas</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lightbulb</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Gerador de Ideias</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">psychology</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Motor de Concepções</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Minhas Ofertas</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">web</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Páginas de Vendas</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">palette</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Estúdio de Criativos</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_zip</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Entregáveis</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shopping_cart</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Checkout e Vendas</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitoring</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Analytics</span>
+          </a>
+          <a href="#" class="flex items-center gap-gutter-sm px-3 py-2 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md">Integrações</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Integrations Readiness -->
+      <div class="p-gutter-md border-t border-outline-variant">
+        <div class="bg-surface-container border border-outline-variant rounded p-3 flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Integrações</span>
+            <span class="inline-block w-2 h-2 rounded-full bg-positive" aria-hidden="true"></span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Meta Ads · Stripe · Hotmart</p>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Modo demonstração</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Utility Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-surface-container-low border-b border-outline-variant px-gutter-md lg:px-page-margin flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm flex-1 max-w-xl">
+          <button id="open-sidebar-btn" type="button" aria-label="Abrir menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- Global Search -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="search" class="relative flex items-center w-full">
+            <span class="sr-only">Pesquisa global</span>
+            <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none">search</span>
+            <input type="search" placeholder="Pesquisar ofertas, nichos ou URLs..." class="w-full rounded bg-surface-container border border-outline-variant pl-9 pr-3 py-1.5 text-body-md font-body text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+          </label>
+        </div>
+
+        <!-- Right Controls: Demo Badge, Country/Currency, Notifications, Profile -->
+        <div class="flex items-center gap-gutter-sm shrink-0">
+          <!-- Demo Data Identification -->
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-surface-container border border-outline-variant text-on-surface-variant whitespace-nowrap">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Dados de exemplo</span>
+          </span>
+
+          <!-- Country & Currency Selector -->
+          <div class="relative">
+            <label for="region-select" class="sr-only">País e moeda</label>
+            <select id="region-select" class="rounded bg-surface-container border border-outline-variant pl-2.5 pr-7 py-1.5 text-label-lg font-label text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer">
+              <option value="PT-EUR">PT · EUR (€)</option>
+              <option value="BR-BRL">BR · BRL (R$)</option>
+              <option value="US-USD">US · USD ($)</option>
+              <option value="ES-EUR">ES · EUR (€)</option>
+            </select>
+          </div>
+
+          <!-- Notifications -->
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notificações (3 novas)" class="relative inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-primary text-on-primary">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm tabular-nums leading-none">3</span>
+            </span>
+          </button>
+
+          <!-- User Profile -->
+          <button type="button" class="flex items-center gap-gutter-sm pl-1 pr-2 py-1 rounded hover:bg-surface-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBx3aAVr0MRk5d8pjM3wVCChVEzoTithiL368q5JlSzHiO3hjIKWHtCXpjTGxe18aXywT7bZAA8RURnx0X6BEthiy2PI5BfKW6s5Je1KnwvMjgWqT8kI7YGjTDSfZOOeNz7q23OEoteWfY-NSJkvsGbJiOYnVdSJ60TjPEjptFTOTLlS-SGu3zkhTGjtkLdAHLKp5g0Yg6n2TBCAnLVH9jQor8NlSgC12c-n2DDGjsaAgE9JcFXEGSrFg" alt="Tiago Mendes" class="w-8 h-8 rounded-full object-cover border border-outline-variant shrink-0" data-stitch-original-src="eebb67d4b0402e2e===../../images/avatar_operator.jpg">
+            <span class="hidden md:inline font-label text-label-lg text-on-surface whitespace-nowrap">Tiago Mendes</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 w-full max-w-[1440px] mx-auto px-gutter-md lg:px-page-margin py-gutter-lg lg:py-gutter-xl flex flex-col gap-gutter-xl">
+
+        <!-- Hero Heading + Primary Action -->
+        <section class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs max-w-2xl">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant uppercase tracking-wider">Central de inteligência · Exemplo visual</span>
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
+              Encontre oportunidades. Construa ofertas. Venda.
+            </h1>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary hover:opacity-90 active:scale-[0.99] transition-opacity duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">+ Nova mineração</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 4 Metric Cards -->
+        <section aria-label="Métricas principais" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- Metric 1 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant whitespace-nowrap">Ofertas monitorizadas</h2>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">radar</span>
+            </header>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">1.284</p>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-positive bg-positive-container px-2 py-0.5 rounded-sm tabular-nums whitespace-nowrap">+14,2%</span>
+            </div>
+          </article>
+
+          <!-- Metric 2 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant whitespace-nowrap">Oportunidades identificadas</h2>
+              <span class="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">trending_up</span>
+            </header>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">38</p>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-positive bg-positive-container px-2 py-0.5 rounded-sm tabular-nums whitespace-nowrap">+6 hoje</span>
+            </div>
+          </article>
+
+          <!-- Metric 3 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant whitespace-nowrap">Produtos criados</h2>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">inventory_2</span>
+            </header>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">12</p>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded-sm tabular-nums whitespace-nowrap">3 em funil</span>
+            </div>
+          </article>
+
+          <!-- Metric 4 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <h2 data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant whitespace-nowrap">Vendas confirmadas</h2>
+              <span class="material-symbols-outlined text-[18px] text-positive shrink-0" aria-hidden="true">shopping_cart</span>
+            </header>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums">€ 18.420</p>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-positive bg-positive-container px-2 py-0.5 rounded-sm tabular-nums whitespace-nowrap">+22,6%</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Quick Actions Strip -->
+        <section aria-label="Ações rápidas" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">link</span>
+              </div>
+              <div class="flex flex-col">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Analisar URL</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Extrair promessa e funil concorrente</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">arrow_forward</span>
+          </div>
+
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">psychology</span>
+              </div>
+              <div class="flex flex-col">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Gerar concepção</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Criar mecanismo único de diferenciação</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">arrow_forward</span>
+          </div>
+
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-high hover:border-outline transition-colors duration-state-change cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px] text-positive" aria-hidden="true">rocket_launch</span>
+              </div>
+              <div class="flex flex-col">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Criar oferta</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Estruturar Low Ticket e entregável</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">arrow_forward</span>
+          </div>
+        </section>
+
+        <!-- Main Intelligence Grid: Radar Chart + Seasonal Calendar -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-stretch">
+
+          <!-- Radar de Oportunidades (7 cols) -->
+          <article class="xl:col-span-7 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <h2 class="font-headline text-headline-md text-on-surface">Radar de Oportunidades</h2>
+                  <span class="inline-block w-2 h-2 rounded-full bg-positive shrink-0" aria-hidden="true"></span>
+                </div>
+                <p class="font-body text-body-md text-on-surface-variant">Velocidade de escala publicitária por nicho (exemplo)</p>
+              </div>
+
+              <!-- Timeframe Switcher -->
+              <div class="inline-flex items-center bg-surface-container-low border border-outline-variant rounded p-0.5 self-start shrink-0">
+                <button type="button" data-range="7d" class="chart-range-btn px-3 py-1 rounded-sm font-label text-label-sm bg-surface-container-high text-on-surface whitespace-nowrap transition-colors duration-state-change">7 dias</button>
+                <button type="button" data-range="30d" class="chart-range-btn px-3 py-1 rounded-sm font-label text-label-sm text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors duration-state-change">30 dias</button>
+                <button type="button" data-range="90d" class="chart-range-btn px-3 py-1 rounded-sm font-label text-label-sm text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors duration-state-change">90 dias</button>
+              </div>
+            </header>
+
+            <!-- Editorial SVG Chart -->
+            <div class="w-full overflow-x-auto">
+              <svg id="radar-chart" viewBox="0 0 720 240" class="w-full h-56 min-w-[460px]" role="img" aria-label="Gráfico de tendência de oportunidades por nicho">
+                <!-- Horizontal Gridlines -->
+                <line x1="40" y1="30" x2="700" y2="30" stroke="#2E3036" stroke-width="1"></line>
+                <line x1="40" y1="80" x2="700" y2="80" stroke="#2E3036" stroke-width="1"></line>
+                <line x1="40" y1="130" x2="700" y2="130" stroke="#2E3036" stroke-width="1"></line>
+                <line x1="40" y1="180" x2="700" y2="180" stroke="#2E3036" stroke-width="1"></line>
+
+                <!-- Y Axis Labels -->
+                <text x="8" y="34" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">160</text>
+                <text x="8" y="84" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">120</text>
+                <text x="14" y="134" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">80</text>
+                <text x="14" y="184" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">40</text>
+
+                <!-- Subtle Volume Bars -->
+                <rect x="74" y="142" width="14" height="38" rx="3" fill="#2E3036"></rect>
+                <rect x="174" y="124" width="14" height="56" rx="3" fill="#2E3036"></rect>
+                <rect x="274" y="130" width="14" height="50" rx="3" fill="#2E3036"></rect>
+                <rect x="374" y="96" width="14" height="84" rx="3" fill="#2E3036"></rect>
+                <rect x="474" y="88" width="14" height="92" rx="3" fill="#2E3036"></rect>
+                <rect x="574" y="64" width="14" height="116" rx="3" fill="#2E3036"></rect>
+                <rect x="664" y="48" width="14" height="132" rx="3" fill="#2E3036"></rect>
+
+                <!-- Secondary Baseline Curve (Média de mercado) -->
+                <path id="chart-baseline" d="M 81 148 L 181 138 L 281 142 L 381 128 L 481 122 L 581 114 L 671 106" fill="none" stroke="#5D5E64" stroke-width="1.5" stroke-dasharray="4 4"></path>
+
+                <!-- Primary Coral Intelligence Curve (Ofertas em aceleração) -->
+                <path id="chart-primary" d="M 81 134 C 130 128, 150 108, 181 104 C 220 98, 250 116, 281 110 C 330 102, 350 76, 381 72 C 420 68, 450 82, 481 66 C 530 50, 550 48, 581 42 C 620 36, 645 34, 671 28" fill="none" stroke="#FF5A4E" stroke-width="2.5" stroke-linecap="round"></path>
+
+                <!-- Data Nodes -->
+                <circle cx="81" cy="134" r="3.5" fill="#15171C" stroke="#FF5A4E" stroke-width="2"></circle>
+                <circle cx="181" cy="104" r="3.5" fill="#15171C" stroke="#FF5A4E" stroke-width="2"></circle>
+                <circle cx="281" cy="110" r="3.5" fill="#15171C" stroke="#FF5A4E" stroke-width="2"></circle>
+                <circle cx="381" cy="72" r="4" fill="#B8FF65"></circle>
+                <circle cx="481" cy="66" r="3.5" fill="#15171C" stroke="#FF5A4E" stroke-width="2"></circle>
+                <circle cx="581" cy="42" r="4" fill="#B8FF65"></circle>
+                <circle cx="671" cy="28" r="4.5" fill="#FF5A4E"></circle>
+
+                <!-- X Axis Labels -->
+                <text x="68" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Seg</text>
+                <text x="168" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Ter</text>
+                <text x="268" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Qua</text>
+                <text x="368" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Qui</text>
+                <text x="468" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Sex</text>
+                <text x="568" y="212" fill="#AAABB1" font-family="Source Code Pro, monospace" font-size="11">Sáb</text>
+                <text x="658" y="212" fill="#F5F5F2" font-family="Source Code Pro, monospace" font-size="11">Hoje</text>
+              </svg>
+            </div>
+
+            <!-- Legend & Emerging Velocity -->
+            <footer class="pt-gutter-md border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-wrap items-center gap-gutter-md">
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="w-3 h-0.5 bg-primary inline-block" aria-hidden="true"></span>
+                  <span class="font-body text-body-md text-on-surface-variant">Ofertas em escala</span>
+                </div>
+                <div class="flex items-center gap-gutter-xs">
+                  <span class="w-2 h-2 rounded-full bg-positive inline-block" aria-hidden="true"></span>
+                  <span class="font-body text-body-md text-on-surface-variant">Pico de oportunidade</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-gutter-md">
+                <span class="font-mono text-mono-sm text-on-surface">IA Aplicada <span class="text-positive">+34%</span></span>
+                <span class="font-mono text-mono-sm text-on-surface">Finanças <span class="text-positive">+21%</span></span>
+                <span class="font-mono text-mono-sm text-on-surface">Produtividade <span class="text-positive">+18%</span></span>
+              </div>
+            </footer>
+          </article>
+
+          <!-- Calendário de Oportunidades (5 cols) -->
+          <article class="xl:col-span-5 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-on-surface">Calendário de Oportunidades</h2>
+                <p class="font-body text-body-md text-on-surface-variant">Janelas sazonais e nichos sugeridos</p>
+              </div>
+              <a href="#" class="font-label text-label-lg text-primary hover:underline shrink-0 whitespace-nowrap">Ver tudo</a>
+            </header>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-3 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-mono text-mono-sm text-primary">15 DEZ · EM 12 DIAS</span>
+                  <span class="font-label text-label-sm text-positive bg-positive-container px-2 py-0.5 rounded-sm whitespace-nowrap">Alta procura</span>
+                </div>
+                <h3 class="font-title text-title-md text-on-surface">Planeamento Financeiro 2027</h3>
+                <p class="font-body text-body-md text-on-surface-variant text-balance">Nicho sugerido: Planilhas e controlo de dívidas</p>
+              </div>
+
+              <div class="p-3 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-mono text-mono-sm text-on-surface-variant">02 JAN · EM 30 DIAS</span>
+                  <span class="font-label text-label-sm text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded-sm whitespace-nowrap">Sazonal</span>
+                </div>
+                <h3 class="font-title text-title-md text-on-surface">Reset de Hábitos e Foco</h3>
+                <p class="font-body text-body-md text-on-surface-variant text-balance">Nicho sugerido: Sistemas Notion e rotina diária</p>
+              </div>
+
+              <div class="p-3 rounded bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span class="font-mono text-mono-sm text-on-surface-variant">20 JAN · EM 48 DIAS</span>
+                  <span class="font-label text-label-sm text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded-sm whitespace-nowrap">Emergente</span>
+                </div>
+                <h3 class="font-title text-title-md text-on-surface">IA Aplicada ao Trabalho</h3>
+                <p class="font-body text-body-md text-on-surface-variant text-balance">Nicho sugerido: Prompts e automação executiva</p>
+              </div>
+            </div>
+          </article>
+
+        </section>
+
+        <!-- Ofertas em Observação + Continuar Produção -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Ofertas em Observação (7 cols) -->
+          <article class="xl:col-span-7 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-on-surface">Ofertas em Observação</h2>
+                <p class="font-body text-body-md text-on-surface-variant">Concorrentes Low Ticket com atividade ativa (exemplo)</p>
+              </div>
+
+              <!-- Empty State Demo Toggle -->
+              <div class="inline-flex items-center bg-surface-container-low border border-outline-variant rounded p-0.5 self-start shrink-0">
+                <button id="view-active-offers" type="button" class="px-2.5 py-1 rounded-sm font-label text-label-sm bg-surface-container-high text-on-surface whitespace-nowrap transition-colors duration-state-change">Monitorizadas (4)</button>
+                <button id="view-empty-offers" type="button" class="px-2.5 py-1 rounded-sm font-label text-label-sm text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors duration-state-change">Estado vazio</button>
+              </div>
+            </header>
+
+            <!-- Active Offers Grid -->
+            <div id="offers-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+              <!-- Offer 1 -->
+              <a href="#oferta-1" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container-low border border-outline-variant rounded-md p-3 flex flex-col gap-gutter-sm hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <div class="relative overflow-hidden rounded border border-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBS7R4_HlxUhZ4_johTG0uTB0xwJj9taJ3I-lPMk9bqK3XU6nd5xK8aOuNw7ElqpNzVu3gfvgCRBbr_7pGVR5t4RzvUzyDQ2g3FpSq8D2Q22PxMpdBKvyHRAv7GC4PRiWOCkwDrH0hlM6bT1ZHF8iJreeUuQIRi_5FU8bnYTbIoAEOHz_E64DwyN5PNjeRP7h1rDhFmeh28QrT_pU4pjqhBe1oQwe0IKtyZ9b_yfT9rP0fA0kIOh_-Kz2FaN5CKZg" alt="Miniatura da oferta Planilha Domínio Caixa" class="w-full h-32 object-cover" data-stitch-original-src="3715bd35e7e6dcab===../../images/offer_thumb_financas.jpg">
+                  <span class="absolute top-2 left-2 font-mono text-mono-sm bg-surface/90 text-on-surface px-2 py-0.5 rounded-sm border border-outline-variant">BR · R$ 37</span>
+                </div>
+                <div class="flex flex-col gap-1 flex-1 justify-between">
+                  <div>
+                    <span class="font-label text-label-sm text-on-surface-variant">Finanças pessoais</span>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Planilha Domínio Caixa 3.0</h3>
+                  </div>
+                  <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-positive shrink-0" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-sm text-on-surface tabular-nums">94 anúncios ativos</span>
+                    </div>
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">28d no ar</span>
+                  </div>
+                </div>
+              </a>
+
+              <!-- Offer 2 -->
+              <a href="#oferta-2" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container-low border border-outline-variant rounded-md p-3 flex flex-col gap-gutter-sm hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <div class="relative overflow-hidden rounded border border-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCd_pOqopO2Opdo2dqEujYDOOtkQbE2UnHZLswsFKT8ffFu-7XX4bLbDQslXhoYsgwDM9XHTCZElxaPa37273IOCM9GH3YYOYwu3mjMfZxK8O61fswgdw2iD9UpthyeDYTt4WuuTETKI1O11NIGROSh1qHhUpw-JC-CZMW6s25LFm5Qjg3U6_kklhknNEWbDmffzI6kCWsVmymQDXyoW1G3IHkLHUASnVZAIBWM8IcMbOkuzjEMMcoQzk0bg6ua05ApV4hz" alt="Miniatura da oferta Sistema Foco Modular" class="w-full h-32 object-cover" data-stitch-original-src="45352a47ecdfbffb===../../images/offer_thumb_produtividade.jpg">
+                  <span class="absolute top-2 left-2 font-mono text-mono-sm bg-surface/90 text-on-surface px-2 py-0.5 rounded-sm border border-outline-variant">PT · € 19</span>
+                </div>
+                <div class="flex flex-col gap-1 flex-1 justify-between">
+                  <div>
+                    <span class="font-label text-label-sm text-on-surface-variant">Produtividade</span>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Sistema Foco Modular</h3>
+                  </div>
+                  <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-positive shrink-0" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-sm text-on-surface tabular-nums">68 anúncios ativos</span>
+                    </div>
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">19d no ar</span>
+                  </div>
+                </div>
+              </a>
+
+              <!-- Offer 3 -->
+              <a href="#oferta-3" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container-low border border-outline-variant rounded-md p-3 flex flex-col gap-gutter-sm hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <div class="relative overflow-hidden rounded border border-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrD6SA62G8N4iEIXJ1VtJtN6RWNvqE7PkEymWM8ykMHk18yPZPWxX-JddWz77Fw5fvYHQOl_Cx1rTClKC8FxoFLhnL9eS5AjUqztymyiHUjXkPsDziUMXxg0__RWUmeblzYOZ91LZS3dDFMpb8xa_4guZalHEe7TNQUrYPXM-iI8Z-bZvIKU0QDsd5k47elywsUPyv1XqERghqChbvWvKHKoHb8xCKSnEHm6wDzAjD-cl-7E6hYStR_Y" alt="Miniatura da oferta Manual de Prompts Comerciais" class="w-full h-32 object-cover" data-stitch-original-src="edc12543c6500e6b===../../images/offer_thumb_ia.jpg">
+                  <span class="absolute top-2 left-2 font-mono text-mono-sm bg-surface/90 text-on-surface px-2 py-0.5 rounded-sm border border-outline-variant">US · $ 27</span>
+                </div>
+                <div class="flex flex-col gap-1 flex-1 justify-between">
+                  <div>
+                    <span class="font-label text-label-sm text-on-surface-variant">IA &amp; Automação</span>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Manual de Prompts Comerciais</h3>
+                  </div>
+                  <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-positive shrink-0" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-sm text-on-surface tabular-nums">142 anúncios ativos</span>
+                    </div>
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">41d no ar</span>
+                  </div>
+                </div>
+              </a>
+
+              <!-- Offer 4 -->
+              <a href="#oferta-4" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full bg-surface-container-low border border-outline-variant rounded-md p-3 flex flex-col gap-gutter-sm hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <div class="relative overflow-hidden rounded border border-outline-variant">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZBzp4vWNee5F7Yll9E4vRLPlGeiPuZcCmtQrU3Rges1fU_Srygpr92BvzWzDmlzjBJckEtYlSqI8_f2mtG_UifW3H51PDNbchsHfb53uX8_BaEmEL6jRZUuXMS7J8eoCd3c1rUd-QH6ZDwnsaS5TMAKDD8v-4dzkqXMbOHFaul-W_voROl0m7-QVqe3AL2fGyHiHpjCp3LmssnyTetvc4xsd5V4PKj0AEDq2iq597lUVN-QRzFXDZQeje" alt="Miniatura da oferta Protocolo Sono Profundo" class="w-full h-32 object-cover" data-stitch-original-src="df056f3e7ada91ce===../../images/offer_thumb_saude.jpg">
+                  <span class="absolute top-2 left-2 font-mono text-mono-sm bg-surface/90 text-on-surface px-2 py-0.5 rounded-sm border border-outline-variant">ES · € 24</span>
+                </div>
+                <div class="flex flex-col gap-1 flex-1 justify-between">
+                  <div>
+                    <span class="font-label text-label-sm text-on-surface-variant">Saúde &amp; Bem-estar</span>
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Protocolo Sono Profundo</h3>
+                  </div>
+                  <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-outline shrink-0" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">41 anúncios ativos</span>
+                    </div>
+                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">12d no ar</span>
+                  </div>
+                </div>
+              </a>
+            </div>
+
+            <!-- Empty State (hidden by default, toggled via button) -->
+            <div id="offers-empty-state" class="hidden rounded-md border border-dashed border-outline bg-surface-container-low p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+              <div class="w-11 h-11 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center">
+                <span class="material-symbols-outlined text-[22px] text-on-surface-variant" aria-hidden="true">manage_search</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs max-w-md">
+                <h3 class="font-headline text-headline-md text-on-surface">Nenhuma oferta em observação</h3>
+                <p class="font-body text-body-md text-on-surface-variant">Inicie uma nova mineração ou ligue a sua conta Meta Ad Library em Integrações para acompanhar anúncios ativos em tempo real.</p>
+              </div>
+              <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded bg-primary text-on-primary hover:opacity-90 transition-opacity duration-state-change">
+                <span class="font-label text-label-lg">+ Nova mineração</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Continuar Produção (5 cols) -->
+          <article class="xl:col-span-5 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-md text-on-surface">Continuar Produção</h2>
+                <p class="font-body text-body-md text-on-surface-variant">Projetos ativos e progresso do funil</p>
+              </div>
+            </header>
+
+            <div class="flex flex-col gap-gutter-md">
+              <!-- Project 1 -->
+              <div class="p-gutter-md rounded bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-sm">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <div>
+                    <h3 class="font-title text-title-md text-on-surface">Método Fluxo Zero</h3>
+                    <span class="font-body text-body-md text-on-surface-variant">Etapa: Página de Vendas</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-positive tabular-nums">75%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                  <div class="h-full bg-primary rounded-full w-3/4"></div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-mono text-mono-sm text-on-surface-variant">Concepção · Página · Checkout</span>
+                  <button type="button" class="font-label text-label-lg text-primary hover:underline">Continuar</button>
+                </div>
+              </div>
+
+              <!-- Project 2 -->
+              <div class="p-gutter-md rounded bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-sm">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <div>
+                    <h3 class="font-title text-title-md text-on-surface">Kit Operacional Notion IA</h3>
+                    <span class="font-body text-body-md text-on-surface-variant">Etapa: Estúdio de Criativos</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-on-surface tabular-nums">50%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                  <div class="h-full bg-primary rounded-full w-1/2"></div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-mono text-mono-sm text-on-surface-variant">Concepção · Criativos</span>
+                  <button type="button" class="font-label text-label-lg text-primary hover:underline">Continuar</button>
+                </div>
+              </div>
+
+              <!-- Project 3 -->
+              <div class="p-gutter-md rounded bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-sm">
+                <div class="flex items-start justify-between gap-gutter-sm">
+                  <div>
+                    <h3 class="font-title text-title-md text-on-surface">Guia Rotina Matinal 15m</h3>
+                    <span class="font-body text-body-md text-on-surface-variant">Etapa: Checkout e Entregável</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-positive tabular-nums">90%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                  <div class="h-full bg-positive rounded-full w-11/12"></div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="font-mono text-mono-sm text-on-surface-variant">Pronto para publicação</span>
+                  <button type="button" class="font-label text-label-lg text-primary hover:underline">Publicar</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar-btn');
+      const closeBtn = document.getElementById('close-sidebar-btn');
+
+      function openSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      }
+
+      function closeSidebar() {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+
+      if (openBtn) openBtn.addEventListener('click', openSidebar);
+      if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+      if (backdrop) backdrop.addEventListener('click', closeSidebar);
+
+      // Toggle active vs empty state on Ofertas em Observação
+      const activeBtn = document.getElementById('view-active-offers');
+      const emptyBtn = document.getElementById('view-empty-offers');
+      const offersList = document.getElementById('offers-list');
+      const offersEmpty = document.getElementById('offers-empty-state');
+
+      if (activeBtn && emptyBtn && offersList && offersEmpty) {
+        activeBtn.addEventListener('click', function () {
+          offersList.classList.remove('hidden');
+          offersEmpty.classList.add('hidden');
+          activeBtn.classList.add('bg-surface-container-high', 'text-on-surface');
+          activeBtn.classList.remove('text-on-surface-variant');
+          emptyBtn.classList.remove('bg-surface-container-high', 'text-on-surface');
+          emptyBtn.classList.add('text-on-surface-variant');
+        });
+
+        emptyBtn.addEventListener('click', function () {
+          offersList.classList.add('hidden');
+          offersEmpty.classList.remove('hidden');
+          emptyBtn.classList.add('bg-surface-container-high', 'text-on-surface');
+          emptyBtn.classList.remove('text-on-surface-variant');
+          activeBtn.classList.remove('bg-surface-container-high', 'text-on-surface');
+          activeBtn.classList.add('text-on-surface-variant');
+        });
+      }
+
+      // Timeframe switcher for Radar chart
+      const rangeBtns = document.querySelectorAll('.chart-range-btn');
+      const primaryPath = document.getElementById('chart-primary');
+      const paths = {
+        '7d': 'M 81 134 C 130 128, 150 108, 181 104 C 220 98, 250 116, 281 110 C 330 102, 350 76, 381 72 C 420 68, 450 82, 481 66 C 530 50, 550 48, 581 42 C 620 36, 645 34, 671 28',
+        '30d': 'M 81 154 C 130 144, 150 132, 181 118 C 220 104, 250 96, 281 88 C 330 78, 350 92, 381 84 C 420 74, 450 60, 481 52 C 530 46, 550 56, 581 44 C 620 34, 645 26, 671 22',
+        '90d': 'M 81 164 C 130 156, 150 148, 181 140 C 220 128, 250 118, 281 102 C 330 92, 350 86, 381 76 C 420 66, 450 58, 481 48 C 530 40, 550 38, 581 32 C 620 28, 645 22, 671 18'
+      };
+
+      rangeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const range = btn.getAttribute('data-range');
+          if (primaryPath && paths[range]) {
+            primaryPath.setAttribute('d', paths[range]);
+          }
+          rangeBtns.forEach(function (b) {
+            b.classList.remove('bg-surface-container-high', 'text-on-surface');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.classList.add('bg-surface-container-high', 'text-on-surface');
+          btn.classList.remove('text-on-surface-variant');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
