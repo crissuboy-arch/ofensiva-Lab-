@@ -20,6 +20,7 @@ export interface OfferDetailDrawerProps {
   onAnalyzeLanding: (url: string) => void;
   onGenerateConception: (offer: WatchedOffer) => void;
   onCreateProduct: (offer: WatchedOffer) => void;
+  onCreateProject?: (offer: WatchedOffer) => void;
   onUpdateOffer: (offerId: string, patch: OfferUserPatch) => void;
 }
 
@@ -34,6 +35,7 @@ export function OfferDetailDrawer({
   onAnalyzeLanding,
   onGenerateConception,
   onCreateProduct,
+  onCreateProject,
   onUpdateOffer,
 }: OfferDetailDrawerProps) {
   const [notes, setNotes] = useState(offer.notes ?? '');
@@ -275,6 +277,16 @@ export function OfferDetailDrawer({
               <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">psychology</span>
               Construir minha oferta (concepção diferenciada)
             </button>
+            {onCreateProject && (
+              <button
+                type="button"
+                onClick={() => onCreateProject(offer)}
+                className="w-full py-2.5 px-4 rounded bg-surface-container-high border border-primary/60 hover:border-primary text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">assignment</span>
+                Criar projeto de oferta
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onCreateProduct(offer)}

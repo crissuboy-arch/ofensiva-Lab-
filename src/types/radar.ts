@@ -447,7 +447,7 @@ export interface OfferVariation {
 }
 
 export interface OfferOriginInfo {
-  type: 'manual' | 'idea' | 'calendar' | 'conception';
+  type: 'manual' | 'idea' | 'calendar' | 'conception' | 'mining';
   label: string;
   sourceId?: string;
 }
@@ -503,6 +503,8 @@ export interface OfferRecord {
   origin: OfferOriginInfo;
   isDemoExample?: boolean;
   builderState: OfferBuilderState;
+  /** M7: projeto de oferta (briefing, cartões, calculadora, versões). Fica em built_offers.data. */
+  workspace?: import('../lib/offers/workspace').OfferWorkspace;
 }
 
 export interface ConceptionStrategicDiagnostic {

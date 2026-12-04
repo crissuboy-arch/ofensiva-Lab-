@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { applyCatalogMarks, catalogTouched, dedupeOffers, mergeOffer, type OfferUserPatch } from './lib/mining/library';
 import { conceptionBrief, intelOf } from './lib/mining/report';
 import { OfferBuilderModal } from './components/modals/OfferBuilderModal';
+import { OfferWorkspaceView } from './components/offers/OfferWorkspaceView';
+import {
+  duplicateWorkspace,
+  recordFieldsFromWorkspace,
+  workspaceFromIdea,
+  workspaceFromMinedOffer,
+  workspaceFromOfferRecord,
+  type OfferWorkspace,
+} from './lib/offers/workspace';
 import { OfferDetailModal } from './components/modals/OfferDetailModal';
 import { QuickActionModal } from './components/modals/QuickActionModal';
 import { SeasonalIdeaGeneratorModal } from './components/modals/SeasonalIdeaGeneratorModal';
@@ -360,6 +369,8 @@ export default function App() {
   const [offersSearchQuery, setOffersSearchQuery] = useState('');
   const [isOfferBuilderOpen, setIsOfferBuilderOpen] = useState(false);
   const [editingBuiltOfferId, setEditingBuiltOfferId] = useState<string | null>(null);
+  // M7: projeto de oferta aberto (dentro da secção Ofertas)
+  const [workspaceOfferId, setWorkspaceOfferId] = useState<string | null>(null);
   const [offerBuilderState, setOfferBuilderState] = useState<OfferBuilderState>(() => {
     try {
       const saved = localStorage.getItem(OFFER_BUILDER_DRAFT_STORAGE_KEY);
@@ -1204,24 +1215,104 @@ export default function App() {
     showToast(`Estado alterado para "${nextStatus}".`);
   };
 
-  const handleDuplicateBuiltOffer = (offer: OfferRecord) => {
+  const handleDuplicateBuiltOffer = (offer: OfferRecord): OfferRecord => {
     const nowIso = new Date().toISOString();
+    const copyName = `${offer.name} (Cópia)`;
     const copy: OfferRecord = {
       ...offer,
       id: `built-offer-${Date.now()}`,
-      name: `${offer.name} (Cópia)`,
+      name: copyName,
       status: 'Em produção',
       isDemoExample: false,
       createdAt: nowIso,
       updatedAt: nowIso,
       builderState: {
         ...offer.builderState,
-        suggestedTitle: `${offer.name} (Cópia)`,
+        suggestedTitle: copyName,
       },
+      // M7: a cópia tem o mesmo conteúdo e um histórico de versões novo
+      workspace: offer.workspace ? duplicateWorkspace(offer.workspace, copyName, nowIso) : undefined,
     };
     setBuiltOffers((prev) => [copy, ...prev]);
     showToast(`Oferta duplicada: "${copy.name}".`);
+    return copy;
   };
+
+  // ---------------------------------------------------------------------------
+  // M7 — Projeto de oferta (briefing, cartões, calculadora, versões)
+  // ---------------------------------------------------------------------------
+  const newProjectRecord = (ws: OfferWorkspace, origin: OfferRecord['origin'], countryCode: string): OfferRecord => {
+    const market = INTERNATIONAL_MARKETS.find((m) => m.code === countryCode) || INTERNATIONAL_MARKETS[0];
+    const nowIso = new Date().toISOString();
+    return {
+      id: `built-offer-${Date.now()}`,
+      name: ws.name,
+      niche: ws.briefing.niche.trim() || 'Por definir',
+      targetAudience: ws.briefing.avatar.trim(),
+      countryCode: market.code,
+      countryName: market.name,
+      countryFlag: market.flag,
+      language: market.language,
+      currencyCode: market.currencyCode,
+      currencySymbol: market.currencySymbol,
+      promise: '',
+      mechanism: '',
+      priceDisplay: '',
+      priceNumeric: null,
+      isPriceSuggestedByAi: false,
+      status: 'Em produção',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      origin,
+      builderState: createDefaultOfferBuilderState(),
+      ...recordFieldsFromWorkspace(ws),
+    };
+  };
+
+  const openProject = (record: OfferRecord, isNew: boolean) => {
+    if (isNew) setBuiltOffers((prev) => [record, ...prev]);
+    setWorkspaceOfferId(record.id);
+    setActiveSection('offers');
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleOpenOfferProject = (offer: OfferRecord) => {
+    if (!offer.workspace) {
+      const ws = workspaceFromOfferRecord(offer, new Date().toISOString());
+      setBuiltOffers((prev) => prev.map((o) => (o.id === offer.id ? { ...o, workspace: ws } : o)));
+    }
+    openProject(offer, false);
+  };
+
+  const handleCreateProjectFromMined = (offer: WatchedOffer) => {
+    const ws = workspaceFromMinedOffer(offer, new Date().toISOString());
+    const record = newProjectRecord(ws, { type: 'mining', label: `Mineração · ${offer.title}`, sourceId: offer.id }, offer.countryCode);
+    openProject(record, true);
+    showToast('Projeto de oferta criado. O mercado veio da oferta minerada; o resto é seu.');
+  };
+
+  const handleCreateProjectFromIdea = (name: string, idea: string, countryCode: string) => {
+    const market = INTERNATIONAL_MARKETS.find((m) => m.code === countryCode) || INTERNATIONAL_MARKETS[0];
+    const ws = workspaceFromIdea(name, idea, new Date().toISOString(), { language: market.language, currency: market.currencyCode });
+    const record = newProjectRecord(ws, { type: 'idea', label: 'Ideia escrita por si' }, market.code);
+    openProject(record, true);
+    showToast(`Projeto "${ws.name}" criado.`);
+  };
+
+  const handleSaveWorkspace = (offerId: string, ws: OfferWorkspace) => {
+    setBuiltOffers((prev) => prev.map((o) => (o.id === offerId ? { ...o, ...recordFieldsFromWorkspace(ws) } : o)));
+  };
+
+  const handleDuplicateWorkspace = (offerId: string, ws: OfferWorkspace) => {
+    const base = builtOffers.find((o) => o.id === offerId);
+    if (!base) return;
+    const copy = handleDuplicateBuiltOffer({ ...base, ...recordFieldsFromWorkspace(ws) });
+    setWorkspaceOfferId(copy.id);
+  };
+
+  const workspaceOffer = builtOffers.find((o) => o.id === workspaceOfferId && o.workspace) as
+    | (OfferRecord & { workspace: OfferWorkspace })
+    | undefined;
 
   const handleCreateOfferFromIdeaConcept = (idea: IdeaConcept) => {
     handleBuildOfferFromIdeaConcept(idea);
@@ -1528,6 +1619,7 @@ export default function App() {
               onToggleWatch={handleToggleWatchOffer}
               onGenerateConception={handleCloneOfferToConception}
               onCreateProductFromOffer={handleCreateProductFromOffer}
+              onCreateOfferProject={handleCreateProjectFromMined}
               onBackToOverview={() => setActiveSection('overview')}
             />
           )}
@@ -1562,7 +1654,19 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'offers' && (
+          {activeSection === 'offers' && workspaceOffer && (
+            <OfferWorkspaceView
+              key={workspaceOffer.id}
+              offer={workspaceOffer}
+              minedOffers={offers}
+              onSave={handleSaveWorkspace}
+              onBack={() => setWorkspaceOfferId(null)}
+              onDuplicate={handleDuplicateWorkspace}
+              onNavigate={setActiveSection}
+            />
+          )}
+
+          {activeSection === 'offers' && !workspaceOffer && (
             <OffersView
               offers={builtOffers}
               activeFilter={offersFilterTab}
@@ -1583,6 +1687,8 @@ export default function App() {
               onUpdateOfferMeta={handleUpdateBuiltOfferMeta}
               onChangeOfferStatus={handleChangeBuiltOfferStatus}
               onDuplicateOffer={handleDuplicateBuiltOffer}
+              onOpenProject={handleOpenOfferProject}
+              onCreateProjectFromIdea={handleCreateProjectFromIdea}
             />
           )}
 

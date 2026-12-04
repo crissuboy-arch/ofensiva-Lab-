@@ -49,21 +49,21 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 | 5 Mineração persistente | concluída, integrada | `etapa-5-mineracao-persistente` |
 | 6 Anúncios reais (Apify) | concluída, integrada | `etapa-6-anuncios-apify` (`29b4adb`) |
 | M5 Mineração visual (vitrine, biblioteca, ficha, comparação) | concluída e aprovada, integrada na `main` **local** | `m5-mineracao-visual` (`6303d54`) |
-| M6 Inteligência com IA (relatório em 3 partes, versões, custos) | concluída, **à espera de aprovação** | `m6-inteligencia-ia` |
+| M6 Inteligência com IA (relatório em 3 partes, versões, custos) | concluída e aprovada, integrada na `main` **local** | `m6-inteligencia-ia` (`018d896`) |
 | Atalho "Analisar URL Concorrente" com leitura real | feito, **não aprovado** (sem teste no browser) | `etapa-7-atalho-url-real` (`be45219`) |
 | Plano mestre (diagnóstico e backlog M5–M13) | documento | `plano-mestre-radar` → `docs/plano-mestre-radar.md` |
-| M7 Construtor de ofertas | por fazer (interface local existe) | — |
+| M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída, **à espera de aprovação** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
 | M8 Clonador de páginas | por fazer | — |
 | M9 Fábrica de criativos | por fazer (interface local) | — |
 | M10 eBooks e entregáveis | por fazer (interface local) | — |
 | M11 Checkout, M12 Publicação/analytics, M13 Planos e quotas | por fazer | — |
 
 **Git:**
-- A `main` **local** está em `6303d54` (etapas 1–6 + M5). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
+- A `main` **local** está em `018d896` (etapas 1–6 + M5 + M6). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
 - As branches de trabalho e de segurança foram enviadas para o GitHub sem force push:
   - `seguranca-main-antes-integracao` (`fbd2522`) e `recuperacao-antes-publicacao-20261204` são pontos de recuperação.
   - A `main` remota não foi alterada.
-- Para continuar, partir da branch **`m6-inteligencia-ia`**, que contém tudo o que está aprovado e a M6.
+- Para continuar, partir da branch **`m7-construtor-ofertas`**, que contém tudo o que está aprovado e a M7.
 
 ## 5. Supabase e Apify
 - **Supabase:**
@@ -88,7 +88,8 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m6-inteligencia-ia`, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
+  - Preview atual (branch `m7-construtor-ofertas`): PREVIEW_M7
+  - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
   - Publicada com a Vercel CLI (`vercel deploy` sem `--prod`) a partir de uma cópia limpa do commit (`git archive`), para não enviar ficheiros `.env`.
   - Atenção: um deploy pela API sem alvo saiu como produção. Foi cancelado antes de ficar pronto. Usar sempre a CLI sem `--prod` para Previews.
   - **Variáveis ainda por definir na Vercel**, a colar pelo dono: as do Supabase (`VITE_…`) e as do servidor (`OPENAI_…`, `APIFY_API_TOKEN`). Sem elas, a Preview abre em modo de exemplo e a leitura real responde "Inicie sessão".
@@ -100,22 +101,22 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 npm ci
 npm run dev            # http://localhost:3000
 npm run typecheck
-npm test               # 92 testes
+npm test               # 101 testes
 npm run build
 npm run test:sql       # verificações locais do SQL/RLS
 npm run check:remote   # verificações no Supabase real (precisam de .env.local)
 ```
 
 ## 8. Como continuar exatamente daqui
-1. `git fetch && git checkout m6-inteligencia-ia`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
-2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`) e `docs/m6-inteligencia-ia.md`.
+1. `git fetch && git checkout m7-construtor-ofertas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
+2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md` e `docs/m7-construtor-ofertas.md`.
 3. Pedir ao dono:
-   - a aprovação da M6;
+   - a aprovação da M7;
    - a decisão sobre o atalho `be45219`;
-   - a autorização para criar a Preview Vercel.
+   - as variáveis da Vercel (coladas por ele) e o URL de redirecionamento da Preview no Supabase.
 4. Só depois de aprovada:
-   - integrar a M6 na `main` **local** por fast-forward;
-   - criar uma branch nova para a etapa seguinte (M7, Construtor de ofertas: briefing guiado, autosave com versões, navegação por etapas).
+   - integrar a M7 na `main` **local** por fast-forward;
+   - criar uma branch nova para a etapa seguinte (M8, Clonador de páginas, ver o plano mestre).
 5. Protocolo de cada etapa:
    1. diagnóstico e plano curto;
    2. implementar só o aprovado;

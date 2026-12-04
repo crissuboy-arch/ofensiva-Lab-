@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { INTERNATIONAL_MARKETS } from '../../data/marketsData';
 import { OfferLifecycleStatus, OfferRecord } from '../../types/radar';
+import { briefingProgress } from '../../lib/offers/workspace';
 
 export type OfferFilterTab = 'Todas' | OfferLifecycleStatus;
 
@@ -83,6 +84,9 @@ interface OffersViewProps {
   ) => void;
   onChangeOfferStatus: (offerId: string, nextStatus: OfferLifecycleStatus) => void;
   onDuplicateOffer: (offer: OfferRecord) => void;
+  /** M7: abre (ou cria) o projeto de oferta. */
+  onOpenProject: (offer: OfferRecord) => void;
+  onCreateProjectFromIdea: (name: string, idea: string, countryCode: string) => void;
 }
 
 export const OffersView: React.FC<OffersViewProps> = ({
@@ -98,7 +102,10 @@ export const OffersView: React.FC<OffersViewProps> = ({
   onUpdateOfferMeta,
   onChangeOfferStatus,
   onDuplicateOffer,
+  onOpenProject,
+  onCreateProjectFromIdea,
 }) => {
+  const [ideaForm, setIdeaForm] = useState<{ name: string; idea: string; countryCode: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{
     name: string;
@@ -213,7 +220,70 @@ export const OffersView: React.FC<OffersViewProps> = ({
             <span>Retomar rascunho em andamento</span>
           </button>
         )}
+        <button
+          type="button"
+          aria-expanded={ideaForm !== null}
+          onClick={() => setIdeaForm((f) => (f ? null : { name: '', idea: '', countryCode: 'PT' }))}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded bg-surface-container border border-outline-variant hover:border-outline text-on-surface font-label text-label-sm transition-colors self-start shrink-0"
+        >
+          <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">assignment</span>
+          <span>Projeto a partir de uma ideia</span>
+        </button>
       </section>
+
+      {ideaForm && (
+        <form
+          className="bg-surface-container border border-outline-variant rounded-md p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!ideaForm.name.trim()) return;
+            onCreateProjectFromIdea(ideaForm.name.trim(), ideaForm.idea, ideaForm.countryCode);
+            setIdeaForm(null);
+          }}
+        >
+          <label className="md:col-span-4 flex flex-col gap-1">
+            <span className="font-mono text-mono-sm uppercase text-on-surface-variant">Nome do projeto</span>
+            <input
+              required
+              value={ideaForm.name}
+              onChange={(e) => setIdeaForm({ ...ideaForm, name: e.target.value })}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-1.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="md:col-span-3 flex flex-col gap-1">
+            <span className="font-mono text-mono-sm uppercase text-on-surface-variant">Mercado</span>
+            <select
+              value={ideaForm.countryCode}
+              onChange={(e) => setIdeaForm({ ...ideaForm, countryCode: e.target.value })}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-1.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+            >
+              {INTERNATIONAL_MARKETS.map((m) => (
+                <option key={m.code} value={m.code}>
+                  {m.flag} {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="md:col-span-12 flex flex-col gap-1">
+            <span className="font-mono text-mono-sm uppercase text-on-surface-variant">A sua ideia</span>
+            <textarea
+              rows={3}
+              value={ideaForm.idea}
+              placeholder="Descreva a oferta com as suas palavras. Fica guardada no projeto; o briefing é preenchido por si."
+              onChange={(e) => setIdeaForm({ ...ideaForm, idea: e.target.value })}
+              className="rounded bg-surface-container-low border border-outline-variant px-3 py-1.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+            />
+          </label>
+          <div className="md:col-span-12 flex gap-2 justify-end">
+            <button type="button" onClick={() => setIdeaForm(null)} className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm">
+              Cancelar
+            </button>
+            <button type="submit" className="px-3.5 py-1.5 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-sm">
+              Criar projeto
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Search Bar & Action Card (+ Nova oferta) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
@@ -611,6 +681,15 @@ export const OffersView: React.FC<OffersViewProps> = ({
                           className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant hover:border-outline text-on-surface font-label text-label-sm transition-colors"
                         >
                           Duplicar
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onOpenProject(offer)}
+                          className="px-3 py-1.5 rounded bg-surface-container-low border border-primary/60 hover:border-primary text-on-surface font-label text-label-sm transition-colors inline-flex items-center gap-1"
+                        >
+                          <span className="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">assignment</span>
+                          {offer.workspace ? `Projeto · briefing ${briefingProgress(offer.workspace.briefing).pct}%` : 'Abrir projeto'}
                         </button>
                       </div>
 
