@@ -76,9 +76,12 @@ export interface OfferWorkspaceViewProps {
   linkedPages?: { id: string; title: string; status: string }[];
   onOpenSalesPage?: (pageId: string) => void;
   onCreateSalesPage?: () => void;
+  /** M9.1: criativos ligados e abertura da fábrica com este projeto. */
+  linkedCreativesCount?: number;
+  onOpenCreatives?: () => void;
 }
 
-export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, minedOffers, onSave, onBack, onDuplicate, onNavigate, linkedPages = [], onOpenSalesPage, onCreateSalesPage }) => {
+export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, minedOffers, onSave, onBack, onDuplicate, onNavigate, linkedPages = [], onOpenSalesPage, onCreateSalesPage, linkedCreativesCount = 0, onOpenCreatives }) => {
   const [ws, setWs] = useState<OfferWorkspace>(offer.workspace);
   const [status, setStatus] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [savedAt, setSavedAt] = useState<string>(offer.workspace.updatedAt);
@@ -332,7 +335,10 @@ export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, m
           onAll={() => { flush(); onNavigate('sales-pages'); }}
         />
       )}
-      {(['creatives', 'deliverables'] as WorkspaceStepId[]).includes(ws.activeStep) || (ws.activeStep === 'sales-page' && !onCreateSalesPage) ? (
+      {ws.activeStep === 'creatives' && onOpenCreatives && (
+        <CreativesStep count={linkedCreativesCount} onOpen={() => { flush(); onOpenCreatives(); }} onAll={() => { flush(); onNavigate('creatives'); }} />
+      )}
+      {(ws.activeStep === 'creatives' && !onOpenCreatives) || ws.activeStep === 'deliverables' || (ws.activeStep === 'sales-page' && !onCreateSalesPage) ? (
         <ModuleStep step={ws.activeStep} onOpen={(s) => { flush(); onNavigate(s); }} />
       ) : null}
       {(ws.activeStep === 'checkout' || ws.activeStep === 'metrics') && <ComingSoon step={ws.activeStep} />}
@@ -688,6 +694,30 @@ const MODULES: Record<'sales-page' | 'creatives' | 'deliverables', { section: Na
   creatives: { section: 'creatives', title: 'Criativos', text: 'Abra o Estúdio de criativos para criar os anúncios desta oferta.', icon: 'palette' },
   deliverables: { section: 'deliverables', title: 'Entregáveis', text: 'Abra o módulo Entregáveis para produzir o kit descrito no briefing.', icon: 'inventory_2' },
 };
+
+function CreativesStep({ count, onOpen, onAll }: { count: number; onOpen: () => void; onAll: () => void }) {
+  return (
+    <section className={`${box} flex flex-col gap-gutter-md`}>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+        <div>
+          <h2 className="font-headline text-title-md text-on-surface">Criativos</h2>
+          <p className="font-body text-body-md text-on-surface-variant">
+            A fábrica usa este briefing: ângulos, textos, mockups, infográficos, carrosséis e stories, em 1:1, 4:5, 9:16 e 16:9. O que faltar fica "Por escrever".
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button type="button" className={btnPrimary} onClick={onOpen}>
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">auto_awesome_mosaic</span>Abrir a fábrica de criativos
+          </button>
+          <button type="button" className={btn} onClick={onAll}>Todos os criativos</button>
+        </div>
+      </div>
+      <p className="font-body text-body-md text-on-surface-variant">
+        {count === 0 ? 'Ainda não há criativos deste projeto.' : `${count} criativo${count === 1 ? '' : 's'} deste projeto na biblioteca.`}
+      </p>
+    </section>
+  );
+}
 
 function SalesPageStep({ pages, onOpen, onCreate, onAll }: { pages: { id: string; title: string; status: string }[]; onOpen: (id: string) => void; onCreate: () => void; onAll: () => void }) {
   return (

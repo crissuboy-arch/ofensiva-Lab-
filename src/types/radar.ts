@@ -334,7 +334,7 @@ export interface CreativeAsset {
   salesPageId?: string;
   salesPageUrl?: string;
   title: string;
-  format: '1:1' | '9:16' | '4:5';
+  format: CreativeFormat;
   creativeType?: 'quadrado' | 'vertical' | 'stories' | 'carrossel' | 'copy';
   angle: string;
   hook: string;
@@ -346,7 +346,21 @@ export interface CreativeAsset {
   accentColor?: string;
   priceDisplay?: string;
   carouselSlides?: string[];
+  /** M9: composição desenhada em canvas pela fábrica de criativos (pré-visualização e PNG). */
+  composition?: import('../lib/creatives/factory').CreativeComposition;
+  /** M9: projeto de oferta (OfferRecord.id) de onde veio o briefing. */
+  linkedOfferId?: string;
+  /** M9: lote de geração (variantes criadas juntas). */
+  batchId?: string;
+  /** M9: de onde vem o texto: regras a partir do briefing, IA (hipótese) ou escrito pelo utilizador. */
+  copySource?: 'rules' | 'ai' | 'user';
+  createdAt?: string;
+  updatedAt?: string;
+  /** M9: histórico (até 20). */
+  versions?: import('../lib/creatives/factory').CreativeVersion[];
 }
+
+export type CreativeFormat = '1:1' | '4:5' | '9:16' | '16:9';
 
 export interface DeliverableItem {
   id: string;
@@ -505,6 +519,8 @@ export interface OfferRecord {
   builderState: OfferBuilderState;
   /** M7: projeto de oferta (briefing, cartões, calculadora, versões). Fica em built_offers.data. */
   workspace?: import('../lib/offers/workspace').OfferWorkspace;
+  /** M9: biblioteca de imagens e logótipos do projeto, usada pelos criativos. Fica em built_offers.data. */
+  creativeLibrary?: import('../lib/creatives/factory').CreativeLibraryItem[];
 }
 
 export interface ConceptionStrategicDiagnostic {

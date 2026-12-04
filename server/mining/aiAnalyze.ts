@@ -306,10 +306,17 @@ export class AiCallError extends Error {
   }
 }
 
-interface RawCall {
+export interface RawCall {
   raw: unknown;
   inputTokens: number;
   outputTokens: number;
+}
+
+/** Prompt de sistema e esquema JSON de uma chamada (a leitura da oferta usa os de cima). */
+export interface AiCallSpec {
+  system: string;
+  schema: unknown;
+  name: string;
 }
 
 function parseJsonOrFail(s: string, tokens: { input: number; output: number }): unknown {
@@ -320,7 +327,7 @@ function parseJsonOrFail(s: string, tokens: { input: number; output: number }): 
   }
 }
 
-async function callOpenAiCompatible(provider: AiProvider, userPrompt: string, signal: AbortSignal): Promise<RawCall> {
+async function callOpenAiCompatible(provider: AiProvider, userPrompt: string, signal: AbortSignal, spec?: AiCallSpec): Promise<RawCall> {
   const base = provider.id === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1';
   let res: Response;
   try {
@@ -331,12 +338,12 @@ async function callOpenAiCompatible(provider: AiProvider, userPrompt: string, si
       body: JSON.stringify({
         model: provider.model,
         messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'system', content: spec?.system ?? SYSTEM_PROMPT },
           { role: 'user', content: userPrompt },
         ],
         response_format: {
           type: 'json_schema',
-          json_schema: { name: 'leitura_oferta', strict: true, schema: JSON_SCHEMA },
+          json_schema: { name: spec?.name ?? 'leitura_oferta', strict: true, schema: spec?.schema ?? JSON_SCHEMA },
         },
       }),
     });
@@ -363,7 +370,7 @@ async function callOpenAiCompatible(provider: AiProvider, userPrompt: string, si
   return { raw: parseJsonOrFail(choice.message.content, tokens), inputTokens: tokens.input, outputTokens: tokens.output };
 }
 
-async function callGemini(provider: AiProvider, userPrompt: string, signal: AbortSignal): Promise<RawCall> {
+async function callGemini(provider: AiProvider, userPrompt: string, signal: AbortSignal, spec?: AiCallSpec): Promise<RawCall> {
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ apiKey: provider.apiKey });
   let res;
@@ -372,9 +379,9 @@ async function callGemini(provider: AiProvider, userPrompt: string, signal: Abor
       model: provider.model,
       contents: userPrompt,
       config: {
-        systemInstruction: SYSTEM_PROMPT,
+        systemInstruction: spec?.system ?? SYSTEM_PROMPT,
         responseMimeType: 'application/json',
-        responseJsonSchema: JSON_SCHEMA,
+        responseJsonSchema: spec?.schema ?? JSON_SCHEMA,
         abortSignal: signal,
       },
     });
@@ -391,6 +398,11 @@ async function callGemini(provider: AiProvider, userPrompt: string, signal: Abor
   };
   if (!res.text) throw new AiCallError('resposta da IA vazia', false, tokens);
   return { raw: parseJsonOrFail(res.text, tokens), inputTokens: tokens.input, outputTokens: tokens.output };
+}
+
+/** Chamada genérica com esquema JSON (usada pela M9 para ângulos de anúncio). */
+export function callAiJson(provider: AiProvider, userPrompt: string, signal: AbortSignal, spec: AiCallSpec): Promise<RawCall> {
+  return provider.id === 'gemini' ? callGemini(provider, userPrompt, signal, spec) : callOpenAiCompatible(provider, userPrompt, signal, spec);
 }
 
 export interface AiResult {

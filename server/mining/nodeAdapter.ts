@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleAnalyzeUrl } from './analyzeUrlHandler.js';
 import { handleSearchAds } from './searchAdsHandler.js';
 import { handleReadStructure } from '../pages/structureHandler.js';
+import { handleAngles } from '../creatives/anglesHandler.js';
 import type { ServerEnv } from './aiAnalyze.js';
 
 const MAX_BODY = 8 * 1024;
@@ -66,6 +67,10 @@ export function serveAnalyzeUrl(req: IncomingMessage, res: ServerResponse, env: 
 
 export function servePageStructure(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {
   return serveJson(req, res, env, (i, e) => handleReadStructure(i, e), 'page-structure');
+}
+
+export function serveCreativeAngles(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {
+  return serveJson(req, res, env, (i, e) => handleAngles(i, e), 'creative-angles');
 }
 
 export function serveSearchAds(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {

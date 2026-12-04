@@ -1,4 +1,19 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CreativeFactoryPanel, type FactoryOffer } from '../creatives/CreativeFactoryPanel';
+import { CreativeEditor } from '../creatives/CreativeEditor';
+import { CreativeCanvas } from '../creatives/CreativeCanvas';
+import {
+  TEMPLATES,
+  TEMPLATE_LABEL,
+  briefForAsset,
+  checkCreative,
+  duplicateCreative,
+  regenerateCreative,
+  anglesFromBrief,
+  type CreativeLibraryItem,
+  type CreativeTemplateId,
+} from '../../lib/creatives/factory';
+import { exportCreative, exportCreativesZip } from '../../lib/creatives/render';
 import {
   CreativeAsset,
   CreativeBriefFromPage,
@@ -7,6 +22,8 @@ import {
   ProductionProject,
 } from '../../types/radar';
 
+const EXPORT_BLOCKED = 'Corrija antes de exportar:';
+
 interface CreativesStudioViewProps {
   creatives: CreativeAsset[];
   projects: ProductionProject[];
@@ -14,6 +31,14 @@ interface CreativesStudioViewProps {
   creativeBriefs: CreativeBriefFromPage[];
   onAddCreative: (asset: CreativeAsset) => void;
   onNavigateToSalesPages: () => void;
+  /** M9.1: fábrica de criativos (projetos com briefing, biblioteca, edição). */
+  factoryOffers?: FactoryOffer[];
+  factoryRequest?: { offerId?: string; nonce: number } | null;
+  accentFor?: (offerId: string) => string | undefined;
+  onAddCreatives?: (assets: CreativeAsset[]) => void;
+  onUpdateCreative?: (asset: CreativeAsset) => void;
+  onUpdateLibrary?: (offerId: string, lib: CreativeLibraryItem[]) => void;
+  onOpenOffers?: () => void;
 }
 
 export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
@@ -23,8 +48,53 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
   creativeBriefs,
   onAddCreative,
   onNavigateToSalesPages,
+  factoryOffers = [],
+  factoryRequest = null,
+  accentFor = () => undefined,
+  onAddCreatives,
+  onUpdateCreative,
+  onUpdateLibrary,
+  onOpenOffers,
 }) => {
-  const [formatFilter, setFormatFilter] = useState<'ALL' | '1:1' | '9:16' | '4:5'>('ALL');
+  const [formatFilter, setFormatFilter] = useState<'ALL' | '1:1' | '9:16' | '4:5' | '16:9'>('ALL');
+  const [factoryOpen, setFactoryOpen] = useState(false);
+  const [factoryOfferId, setFactoryOfferId] = useState<string | undefined>();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [templateFilter, setTemplateFilter] = useState<'all' | CreativeTemplateId>('all');
+  const [libMsg, setLibMsg] = useState<string | null>(null);
+  const [zipBusy, setZipBusy] = useState(false);
+
+  useEffect(() => {
+    if (!factoryRequest) return;
+    setFactoryOpen(true);
+    setEditingId(null);
+    setFactoryOfferId(factoryRequest.offerId);
+    if (factoryRequest.offerId) setProjectFilter(factoryRequest.offerId);
+  }, [factoryRequest]);
+
+  const libraryOf = (asset: CreativeAsset): CreativeLibraryItem[] =>
+    factoryOffers.find((o) => o.id === asset.linkedOfferId)?.creativeLibrary ?? [];
+  const editing = creatives.find((c) => c.id === editingId && c.composition) ?? null;
+  const factoryEnabled = !!(onAddCreatives && onUpdateCreative && onUpdateLibrary);
+
+  const regenerate = (asset: CreativeAsset) => {
+    const brief = briefForAsset(asset, factoryOffers);
+    if (!brief || !onUpdateCreative) return;
+    onUpdateCreative(regenerateCreative(asset, brief, anglesFromBrief(brief), new Date().toISOString()));
+  };
+  const duplicate = (asset: CreativeAsset) => {
+    const copy = duplicateCreative(asset, new Date().toISOString());
+    onAddCreatives?.([copy]);
+    return copy;
+  };
+  /** Com erros na verificação, só exporta com force (botão "Exportar mesmo assim" no editor). */
+  const exportOne = async (asset: CreativeAsset, force = false): Promise<string | null> => {
+    const errors = checkCreative(asset, libraryOf(asset)).filter((i) => i.level === 'error');
+    if (errors.length && !force) return `${EXPORT_BLOCKED} ${errors.map((e) => e.text).join(' ')}`;
+    const r = await exportCreative(asset, libraryOf(asset));
+    return r.ok ? null : r.reason;
+  };
   const [typeFilter, setTypeFilter] = useState<
     'all' | 'quadrado' | 'vertical' | 'stories' | 'carrossel' | 'copy'
   >('all');
@@ -41,8 +111,23 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
   const visibleCreatives = creatives.filter((c) => {
     if (formatFilter !== 'ALL' && c.format !== formatFilter) return false;
     if (typeFilter !== 'all' && c.creativeType !== typeFilter) return false;
+    if (projectFilter !== 'all' && c.linkedOfferId !== projectFilter) return false;
+    if (templateFilter !== 'all' && c.composition?.template !== templateFilter) return false;
     return true;
   });
+  const exportable = visibleCreatives.filter((c) => c.composition);
+
+  const exportAll = async () => {
+    setZipBusy(true);
+    setLibMsg(null);
+    const byOffer = new Map<string, CreativeAsset[]>();
+    for (const a of exportable) byOffer.set(a.linkedOfferId ?? '', [...(byOffer.get(a.linkedOfferId ?? '') ?? []), a]);
+    // Uma só biblioteca por ZIP: junta as bibliotecas dos projetos envolvidos.
+    const lib = [...byOffer.keys()].flatMap((id) => factoryOffers.find((o) => o.id === id)?.creativeLibrary ?? []);
+    const r = await exportCreativesZip(exportable, lib, `criativos-${new Date().toISOString().slice(0, 10)}.zip`);
+    setZipBusy(false);
+    setLibMsg(r.ok ? `${r.files} PNG exportados num ZIP.` : r.reason);
+  };
 
   const handleCopy = (asset: CreativeAsset) => {
     const slides =
@@ -129,7 +214,7 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 self-start">
           <div className="inline-flex items-center bg-surface-container border border-outline-variant rounded p-0.5">
-            {(['ALL', '1:1', '4:5', '9:16'] as const).map((fmt) => (
+            {(['ALL', '1:1', '4:5', '9:16', '16:9'] as const).map((fmt) => (
               <button
                 key={fmt}
                 type="button"
@@ -168,8 +253,84 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
             <option value="carrossel">Carrossel</option>
             <option value="copy">Copy de anúncio</option>
           </select>
+          {factoryOffers.length > 0 && (
+            <select
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              aria-label="Filtrar por projeto de oferta"
+              className="rounded bg-surface-container border border-outline-variant px-2.5 py-1.5 font-label text-label-sm text-on-surface"
+            >
+              <option value="all">Todos os projetos</option>
+              {factoryOffers.map((o) => (
+                <option key={o.id} value={o.id}>{o.workspace.name || o.name}</option>
+              ))}
+            </select>
+          )}
+          <select
+            value={templateFilter}
+            onChange={(e) => setTemplateFilter(e.target.value as 'all' | CreativeTemplateId)}
+            aria-label="Filtrar por modelo"
+            className="rounded bg-surface-container border border-outline-variant px-2.5 py-1.5 font-label text-label-sm text-on-surface"
+          >
+            <option value="all">Todos os modelos</option>
+            {TEMPLATES.map((t) => (
+              <option key={t.id} value={t.id}>{t.label}</option>
+            ))}
+          </select>
+          {factoryEnabled && (
+            <button
+              type="button"
+              onClick={() => { setFactoryOpen((v) => !v); setEditingId(null); setFactoryOfferId(projectFilter !== 'all' ? projectFilter : undefined); }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm hover:opacity-90"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">auto_awesome_mosaic</span>
+              Fábrica de criativos
+            </button>
+          )}
+          {exportable.length > 0 && (
+            <button
+              type="button"
+              onClick={exportAll}
+              disabled={zipBusy}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_zip</span>
+              {zipBusy ? 'A gerar…' : `Exportar ${exportable.length} (ZIP)`}
+            </button>
+          )}
         </div>
       </section>
+
+      {libMsg && <p role="status" className="font-body text-body-md text-on-surface">{libMsg}</p>}
+
+      {factoryEnabled && factoryOpen && !editing && (
+        <CreativeFactoryPanel
+          offers={factoryOffers}
+          initialOfferId={factoryOfferId}
+          accentFor={accentFor}
+          onSave={(assets) => {
+            onAddCreatives!(assets);
+            setProjectFilter(assets[0]?.linkedOfferId ?? 'all');
+          }}
+          onUpdateLibrary={onUpdateLibrary!}
+          onClose={() => setFactoryOpen(false)}
+          onOpenOffers={() => onOpenOffers?.()}
+        />
+      )}
+
+      {factoryEnabled && editing && (
+        <CreativeEditor
+          key={editing.id}
+          asset={editing}
+          library={libraryOf(editing)}
+          canRegenerate={!!briefForAsset(editing, factoryOffers)}
+          onChange={(a) => onUpdateCreative!(a)}
+          onRegenerate={() => regenerate(editing)}
+          onDuplicate={() => setEditingId(duplicate(editing).id)}
+          onExport={(force) => exportOne(editing, force)}
+          onClose={() => setEditingId(null)}
+        />
+      )}
 
       {/* Briefs transported from Sales Pages */}
       {creativeBriefs.length > 0 && (
@@ -244,6 +405,7 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
       )}
 
       {/* Create New Creative Variation */}
+      <h2 className="font-mono text-mono-sm text-on-surface-variant uppercase -mb-gutter-md">Criação rápida (só texto)</h2>
       <form
         onSubmit={handleCreate}
         className="bg-surface-container border border-outline-variant rounded-md p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center"
@@ -305,6 +467,45 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
       {/* Creatives Grid */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
         {visibleCreatives.map((asset) => {
+          if (asset.composition) {
+            const c = asset.composition;
+            const issues = checkCreative(asset, libraryOf(asset));
+            const errors = issues.filter((i) => i.level === 'error').length;
+            return (
+              <article key={asset.id} className="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-mono-sm text-on-surface-variant truncate">
+                    {TEMPLATE_LABEL[c.template]} · {c.format}
+                  </span>
+                  <span className="font-label text-label-sm px-2 py-0.5 rounded-sm shrink-0 bg-surface-container-high text-on-surface-variant">
+                    {asset.copySource === 'ai' ? 'Texto: IA' : asset.copySource === 'user' ? 'Texto: seu' : 'Texto: briefing'}
+                  </span>
+                </div>
+                <CreativeCanvas composition={c} library={libraryOf(asset)} maxWidth={420} title={asset.title} />
+                <h3 className="font-title text-title-md text-on-surface">{asset.angle}</h3>
+                <p className="font-body text-body-md text-on-surface-variant">{asset.primaryText}</p>
+                {(errors > 0 || issues.length > 0) && (
+                  <p className={`font-body text-body-md ${errors ? 'text-error' : 'text-on-surface-variant'}`}>
+                    {errors ? `${errors} erro(s) a corrigir antes de exportar` : `${issues.length} aviso(s)`}
+                  </p>
+                )}
+                <div className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-mono-sm text-on-surface-variant mr-auto">Desempenho: por testar</span>
+                  {factoryEnabled && (
+                    <>
+                      <button type="button" onClick={() => { setEditingId(asset.id); setFactoryOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm">Editar</button>
+                      <button type="button" onClick={() => regenerate(asset)} disabled={!briefForAsset(asset, factoryOffers)} className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm disabled:opacity-50">Regenerar</button>
+                      <button type="button" onClick={() => duplicate(asset)} className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm">Duplicar</button>
+                    </>
+                  )}
+                  <button type="button" onClick={async () => { const err = await exportOne(asset); if (err?.startsWith(EXPORT_BLOCKED) && factoryEnabled) { setEditingId(asset.id); setFactoryOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); } setLibMsg(err ?? 'PNG gerado.'); }} className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm">PNG</button>
+                  <button type="button" onClick={() => handleCopy(asset)} className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm">
+                    {copiedId === asset.id ? 'Copiado!' : 'Copiar copy'}
+                  </button>
+                </div>
+              </article>
+            );
+          }
           const hub = productsHub.find(
             (p) => p.id === asset.productId || p.id === asset.projectId
           );
@@ -387,8 +588,8 @@ export const CreativesStudioView: React.FC<CreativesStudioViewProps> = ({
               </div>
 
               <div className="pt-gutter-sm border-t border-outline-variant flex items-center justify-between">
-                <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  CTR ref.: <span className="text-positive">{asset.ctrEstimate}</span>
+                <span className="font-mono text-mono-sm text-on-surface-variant">
+                  Desempenho: sem dados reais
                 </span>
                 <button
                   type="button"

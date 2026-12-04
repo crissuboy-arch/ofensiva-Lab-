@@ -23,21 +23,25 @@ Documento de passagem de testemunho (4 de dezembro de 2026). Lê-o todo antes de
 ```
 api/mining/            funções Vercel: analyze-url.ts, search-ads.ts
 api/pages/             função Vercel: structure.ts (M8, leitura de estrutura)
+api/creatives/         função Vercel: angles.ts (M9, ângulos com IA opcional)
+server/creatives/      anglesHandler (M9: sessão, estimativa, filtro, limite)
 server/pages/          structureHandler (M8: sessão, limite, anti-SSRF)
 server/mining/         lógica do servidor: safeFetch (anti-SSRF), extractPage, aiAnalyze, adSearch, handlers, nodeAdapter
 src/App.tsx            estado global, persistência, navegação entre secções
 src/components/
   views/               ecrãs (MiningView, Conceptions, Offers, SalesPages, Creatives, …)
   mining/              vitrine, cards, ficha da oferta, comparação, IntelReportPanel (M6)
+  creatives/           fábrica, editor e canvas de criativos (M9)
   cloud/               login, CloudRoot, CloudBadge, sincronização
 src/lib/
   mining/              library (filtros, junção, vitrine), report (M6), offerFromAnalysis, clientes HTTP
+  creatives/           factory, layout, render, zip, anglesClient (M9)
   persistence/         localSnapshot, migrationPlan (localStorage → Supabase)
   cloud/, supabase/    motor de sincronização e cliente Supabase
 src/types/radar.ts     tipos principais (WatchedOffer, OfferIntel, …)
 supabase/migrations/   3 migrações (esquema inicial, list_position, mining)
 supabase/tests/        verificações de SQL/RLS e verificações remotas
-tests/                 testes unitários (112) e fixtures
+tests/                 testes unitários (122) e fixtures
 docs/                  documentação de cada etapa (ler antes de mexer na área)
 ```
 
@@ -56,7 +60,8 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 | Plano mestre (diagnóstico e backlog M5–M13) | documento | `plano-mestre-radar` → `docs/plano-mestre-radar.md` |
 | M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída e aprovada, integrada na `main` **local** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
 | M8 Clonador de páginas (estrutura → página própria, mapa editável, verificação, tablet, duplicar) | concluída e aprovada, integrada na `main` **local** | `m8-clonador-paginas` → `docs/m8-clonador-paginas.md` |
-| M9 Fábrica de criativos | por fazer (interface local) | — |
+| M9.1 Fábrica de criativos (briefing → ângulos, 8 modelos, 4 formatos, variantes, editor, PNG/ZIP, IA opcional só para texto) | concluída, **à espera de aprovação** | `m9-fabrica-criativos` → `docs/m9-fabrica-criativos.md` |
+| M9.2 Imagens por IA | por aprovar (precisa de fornecedor e chave escolhidos pelo dono) | — |
 | M10 eBooks e entregáveis | por fazer (interface local) | — |
 | M11 Checkout, M12 Publicação/analytics, M13 Planos e quotas | por fazer | — |
 
@@ -65,7 +70,7 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 - As branches de trabalho e de segurança foram enviadas para o GitHub sem force push:
   - `seguranca-main-antes-integracao` (`fbd2522`) e `recuperacao-antes-publicacao-20261204` são pontos de recuperação.
   - A `main` remota não foi alterada.
-- Para continuar, partir da branch **`m8-clonador-paginas`**, que contém tudo o que está aprovado, incluindo a M8.
+- Para continuar, partir da branch **`m9-fabrica-criativos`** (M8 aprovada + M9.1 à espera de aprovação). A `main` local está em `5f152fd` (M8).
 
 ## 5. Supabase e Apify
 - **Supabase:**
@@ -90,7 +95,8 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m8-clonador-paginas`): https://ofensiva-lab-radar-g2tw7n6iq-crissuboy-9102s-projects.vercel.app (commit `fb9236a`; `/api/pages/structure` e `/api/mining/analyze-url` respondem 401 sem sessão)
+  - Preview atual (branch `m9-fabrica-criativos`): PREVIEW_M9
+  - Preview da M8 (branch `m8-clonador-paginas`): https://ofensiva-lab-radar-g2tw7n6iq-crissuboy-9102s-projects.vercel.app (commit `fb9236a`; `/api/pages/structure` e `/api/mining/analyze-url` respondem 401 sem sessão)
   - Preview da M7 (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
   - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
   - O projeto está ligado ao GitHub: cada push de uma branch cria também uma Preview automática (nunca produção).
@@ -105,21 +111,22 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 npm ci
 npm run dev            # http://localhost:3000
 npm run typecheck
-npm test               # 112 testes
+npm test               # 122 testes
 npm run build
 npm run test:sql       # verificações locais do SQL/RLS
 npm run check:remote   # verificações no Supabase real (precisam de .env.local)
 ```
 
 ## 8. Como continuar exatamente daqui
-1. `git fetch && git checkout m8-clonador-paginas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
-2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md`, `docs/m7-construtor-ofertas.md` e `docs/m8-clonador-paginas.md`.
+1. `git fetch && git checkout m9-fabrica-criativos`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
+2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md`, `docs/m7-construtor-ofertas.md`, `docs/m8-clonador-paginas.md` e `docs/m9-fabrica-criativos.md`.
 3. Pedir ao dono:
-   - a aprovação do plano da M9;
+   - a aprovação da M9.1 e a integração na `main` local;
+   - a escolha do fornecedor de imagens por IA para a M9.2 (com verificação de custo);
    - a decisão sobre o atalho `be45219`;
    - as variáveis da Vercel (coladas por ele) e o URL de redirecionamento da Preview no Supabase.
 4. Só depois de aprovada:
-   - criar uma branch nova para a etapa seguinte (M9, Fábrica de criativos, ver o plano mestre), com diagnóstico e plano curto antes de implementar.
+   - criar uma branch nova para a etapa seguinte (M9.2 imagens por IA, ou M10 eBooks com o nível visual dos PDFs de referência), com diagnóstico e plano curto antes de implementar.
 5. Protocolo de cada etapa:
    1. diagnóstico e plano curto;
    2. implementar só o aprovado;

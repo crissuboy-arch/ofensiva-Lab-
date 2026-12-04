@@ -260,6 +260,8 @@ export default function App() {
   const [selectedSalesPageId, setSelectedSalesPageId] = useState<string | null>(null);
   // M8: pedido para abrir o clonador (vindo da Mineração ou do projeto de oferta)
   const [clonerRequest, setClonerRequest] = useState<{ url?: string; projectId?: string; nonce: number } | null>(null);
+  /** M9.1: pedido para abrir a fábrica de criativos com um projeto escolhido. */
+  const [creativeRequest, setCreativeRequest] = useState<{ offerId?: string; nonce: number } | null>(null);
 
   const [creativeBriefs, setCreativeBriefs] = useState<CreativeBriefFromPage[]>(() => {
     try {
@@ -1388,6 +1390,16 @@ export default function App() {
     if (activeSection !== 'sales-pages' && clonerRequest) setClonerRequest(null);
   }, [activeSection, clonerRequest]);
 
+  useEffect(() => {
+    if (activeSection !== 'creatives' && creativeRequest) setCreativeRequest(null);
+  }, [activeSection, creativeRequest]);
+
+  const openCreativeFactory = (offerId?: string) => {
+    setCreativeRequest({ offerId, nonce: Date.now() });
+    setActiveSection('creatives');
+    window.scrollTo({ top: 0 });
+  };
+
   const openCloner = (req: { url?: string; projectId?: string }) => {
     setSelectedSalesPageId(null);
     setClonerRequest({ ...req, nonce: Date.now() });
@@ -1702,6 +1714,8 @@ export default function App() {
                 setActiveSection('sales-pages');
               }}
               onCreateSalesPage={() => openCloner({ projectId: workspaceOffer.id })}
+              linkedCreativesCount={creatives.filter((c) => c.linkedOfferId === workspaceOffer.id).length}
+              onOpenCreatives={() => openCreativeFactory(workspaceOffer.id)}
             />
           )}
 
@@ -1768,6 +1782,18 @@ export default function App() {
                 showToast('Variação de criativo adicionada.');
               }}
               onNavigateToSalesPages={() => setActiveSection('sales-pages')}
+              factoryOffers={builtOffers.filter((o): o is OfferRecord & { workspace: NonNullable<OfferRecord['workspace']> } => !!o.workspace)}
+              factoryRequest={creativeRequest}
+              accentFor={(offerId) => salesPages.find((p) => p.linkedOfferId === offerId)?.style.primaryAccent}
+              onAddCreatives={(assets) => {
+                setCreatives((prev) => [...assets, ...prev]);
+                showToast(assets.length === 1 ? 'Criativo adicionado.' : `${assets.length} criativos guardados.`);
+              }}
+              onUpdateCreative={(asset) => setCreatives((prev) => prev.map((c) => (c.id === asset.id ? asset : c)))}
+              onUpdateLibrary={(offerId, lib) =>
+                setBuiltOffers((prev) => prev.map((o) => (o.id === offerId ? { ...o, creativeLibrary: lib, updatedAt: new Date().toISOString() } : o)))
+              }
+              onOpenOffers={() => setActiveSection('offers')}
             />
           )}
 
