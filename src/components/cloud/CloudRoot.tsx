@@ -198,7 +198,8 @@ export function CloudRoot() {
 
   const logout = async () => {
     await schedulerRef.current?.flush();
-    await supabase.auth.signOut();
+    // 'local': termina só esta sessão; as de outros separadores ou dispositivos continuam válidas.
+    await supabase.auth.signOut({ scope: 'local' });
   };
 
   const migrate = async () => {

@@ -47,7 +47,7 @@ export async function signInWithMagicLink(email: string): Promise<AuthResult<nul
 export async function signOut(): Promise<AuthResult<null>> {
   const supabase = getSupabaseClient();
   if (!supabase) return NOT_CONFIGURED;
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   return error ? { ok: false, error: error.message } : { ok: true, data: null };
 }
 

@@ -5,6 +5,11 @@ import {
   MiningPlatform,
   WatchedOffer,
 } from '../../types/radar';
+import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
+import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
+
+const DEMO_IMAGE_URL =
+  'https://lh3.googleusercontent.com/aida/ALJJyrCd_pOqopO2Opdo2dqEujYDOOtkQbE2UnHZLswsFKT8ffFu-7XX4bLbDQslXhoYsgwDM9XHTCZElxaPa37273IOCM9GH3YYOYwu3mjMfZxK8O61fswgdw2iD9UpthyeDYTt4WuuTETKI1O11NIGROSh1qHhUpw-JC-CZMW6s25LFm5Qjg3U6_kklhknNEWbDmffzI6kCWsVmymQDXyoW1G3IHkLHUASnVZAIBWM8IcMbOkuzjEMMcoQzk0bg6ua05ApV4hz';
 
 export interface MiningFormState {
   urlInput: string;
@@ -92,7 +97,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
     [offers, selectedOfferId]
   );
 
-  const handleAnalyzeUrl = (e: React.FormEvent) => {
+  const handleAnalyzeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     const rawUrl = formState.urlInput.trim();
     setDemoUrlNotice(null);
@@ -118,6 +123,45 @@ export const MiningView: React.FC<MiningViewProps> = ({
     setErrorMessage(null);
     setIsLoading(true);
 
+    // 1) Leitura real (servidor + IA). 2) Se não estiver disponível, mantém o modo demonstrativo.
+    const real = await analyzeUrlForReal(rawUrl);
+    if (real.ok) {
+      const realId = `oferta-real-${Date.now()}`;
+      const offer = offerFromAnalysis(real.data, {
+        id: realId,
+        fallbackImageUrl: DEMO_IMAGE_URL,
+        platform: formState.platform === 'Todas' ? undefined : formState.platform,
+        niche: formState.category === 'Todas' ? undefined : formState.category,
+      });
+      onAddDemoOffer(offer);
+      onAddHistoryEntry({
+        id: `hist-${Date.now()}`,
+        type: 'url',
+        query: rawUrl,
+        country: offer.countryName || offer.countryCode,
+        category: offer.niche,
+        platform: offer.platform || 'Página Direta / SEO',
+        timestamp: 'Agora mesmo',
+        resultCount: 1,
+        modeLabel: real.data.ai ? 'Leitura real + IA' : 'Leitura real (sem IA)',
+        offerId: realId,
+      });
+      setSelectedOfferId(realId);
+      setIsLoading(false);
+      setDemoUrlNotice(
+        real.data.ai
+          ? `Página "${real.data.page.host}" lida e analisada com IA (${real.data.aiProvider}). Anúncios ativos e dias no ar não fazem parte desta leitura e ficam a 0.`
+          : `Página "${real.data.page.host}" lida a sério (título, preços, plataformas). ${real.data.aiError ?? ''}`
+      );
+      return;
+    }
+    if (!real.canFallBackToDemo) {
+      setIsLoading(false);
+      setErrorMessage(real.reason);
+      return;
+    }
+    const fallbackReason = real.reason;
+
     setTimeout(() => {
       const hostLabel = parsedUrl.hostname.replace(/^www\./, '');
       const demoId = `oferta-demo-${Date.now()}`;
@@ -141,8 +185,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
         activeAds: 0,
         daysRunning: 1,
         isHot: false,
-        imageUrl:
-          'https://lh3.googleusercontent.com/aida/ALJJyrCd_pOqopO2Opdo2dqEujYDOOtkQbE2UnHZLswsFKT8ffFu-7XX4bLbDQslXhoYsgwDM9XHTCZElxaPa37273IOCM9GH3YYOYwu3mjMfZxK8O61fswgdw2iD9UpthyeDYTt4WuuTETKI1O11NIGROSh1qHhUpw-JC-CZMW6s25LFm5Qjg3U6_kklhknNEWbDmffzI6kCWsVmymQDXyoW1G3IHkLHUASnVZAIBWM8IcMbOkuzjEMMcoQzk0bg6ua05ApV4hz',
+        imageUrl: DEMO_IMAGE_URL,
         imageAlt: `Exemplo fictício associado a ${hostLabel}`,
         url: rawUrl,
         targetAudience:
@@ -183,7 +226,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
       setSelectedOfferId(demoId);
       setIsLoading(false);
       setDemoUrlNotice(
-        `Modo demonstrativo ativo: não existe serviço externo configurado para ler "${hostLabel}". Foi criado um registo marcado como exemplo fictício apenas para ilustrar o fluxo.`
+        `Modo demonstrativo ativo: ${fallbackReason} Foi criado um registo marcado como exemplo fictício para "${hostLabel}", apenas para ilustrar o fluxo.`
       );
     }, 450);
   };
@@ -264,7 +307,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
               /
             </span>
             <span className="font-mono text-mono-sm text-on-surface-variant uppercase tracking-wider">
-              Exploração de Mercado · Modo demonstrativo
+              Exploração de Mercado · Leitura de URL real
             </span>
           </div>
 
@@ -272,13 +315,13 @@ export const MiningView: React.FC<MiningViewProps> = ({
             Mineração de Ofertas
           </h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Pesquise oportunidades por nicho, país e plataforma ou valide o fluxo de análise de páginas com registos demonstrativos.
+            Pesquise oportunidades no catálogo de exemplos ou analise a página real de um concorrente.
           </p>
         </div>
 
         <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant self-start">
           <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
-          <span>Exemplos fictícios · Sem leitura externa ativa</span>
+          <span>Catálogo de exemplos · Leitura de URL real</span>
         </span>
       </section>
 
@@ -295,7 +338,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                 URL de página de vendas
               </label>
               <span className="font-mono text-mono-sm text-on-surface-variant">
-                Modo demonstrativo
+                Leitura real + IA
               </span>
             </div>
 
@@ -315,11 +358,11 @@ export const MiningView: React.FC<MiningViewProps> = ({
                 disabled={isLoading}
                 className="px-4 py-2 rounded bg-surface-container-high border border-outline hover:border-on-surface-variant text-on-surface font-label text-label-lg whitespace-nowrap transition-colors disabled:opacity-60"
               >
-                Analisar URL
+                {isLoading ? 'A analisar…' : 'Analisar URL'}
               </button>
             </div>
             <p className="font-body text-body-md text-on-surface-variant">
-              Sem serviço externo ligado nesta etapa: gera um exemplo fictício para pré-visualizar a estrutura de análise.
+              Lê a página no servidor e analisa a oferta com IA (pode demorar até um minuto). Sem sessão iniciada, gera um exemplo fictício.
             </p>
           </form>
 

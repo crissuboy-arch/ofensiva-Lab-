@@ -2,13 +2,35 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv, type Plugin} from 'vite';
 
-export default defineConfig(() => {
+// Em desenvolvimento, serve as rotas /api/* com as mesmas funções da Vercel.
+// As chaves (sem prefixo VITE_) ficam só neste processo Node.
+function devApi(mode: string, root: string): Plugin {
+  return {
+    name: 'radar-dev-api',
+    apply: 'serve',
+    configureServer(server) {
+      const env = {...loadEnv(mode, root, ''), ...process.env};
+      server.middlewares.use('/api/mining/analyze-url', (req, res) => {
+        import('./server/mining/nodeAdapter')
+          .then(({serveAnalyzeUrl}) => serveAnalyzeUrl(req, res, env))
+          .catch((e) => {
+            console.error('[dev-api]', e);
+            res.statusCode = 500;
+            res.end(JSON.stringify({code: 'internal', error: 'Erro interno.'}));
+          });
+      });
+    },
+  };
+}
+
+export default defineConfig(({mode}) => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      devApi(mode, __dirname),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

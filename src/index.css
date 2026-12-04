@@ -5,6 +5,8 @@
 @source not "../tests";
 @source not "../docs";
 @source not "../supabase";
+@source not "../server";
+@source not "../api";
 
 @theme {
   --color-grafite-profundo: #15171C;
