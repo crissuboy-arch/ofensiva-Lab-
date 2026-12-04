@@ -3,14 +3,14 @@
  * Lógica do endpoint POST /api/mining/analyze-url, independente do servidor
  * (usada pela função Vercel em api/ e pelo middleware do Vite em desenvolvimento).
  */
-import type { AnalyzeUrlErrorBody, AnalyzeUrlResponse } from '../../src/lib/mining/analysisTypes';
-import { analyzeWithAi, pickAiProvider, type ServerEnv } from './aiAnalyze';
+import type { AiUsage, AnalyzeEstimate, AnalyzeUrlErrorBody, AnalyzeUrlResponse } from '../../src/lib/mining/analysisTypes';
+import { AiCallError, PROMPT_VERSION, analyzeWithAi, costUsd, estimateCostUsd, pickAiProvider, type ServerEnv } from './aiAnalyze';
 import { extractPageFacts } from './extractPage';
 import { SafeFetchError, safeFetchHtml } from './safeFetch';
 
 export interface HandlerResult {
   status: number;
-  body: AnalyzeUrlResponse | AnalyzeUrlErrorBody;
+  body: AnalyzeUrlResponse | AnalyzeEstimate | AnalyzeUrlErrorBody;
 }
 
 export interface HandlerDeps {
@@ -18,6 +18,8 @@ export interface HandlerDeps {
   verifyToken?: (token: string, env: ServerEnv) => Promise<string | null>;
   fetchHtml?: typeof safeFetchHtml;
   now?: () => number;
+  /** Substitui a chamada à IA nos testes. */
+  analyze?: typeof analyzeWithAi;
 }
 
 const fail = (status: number, code: AnalyzeUrlErrorBody['code'], error: string): HandlerResult => ({
@@ -70,7 +72,8 @@ export async function handleAnalyzeUrl(
   env: ServerEnv,
   deps: HandlerDeps = {}
 ): Promise<HandlerResult> {
-  if (input.method && input.method !== 'POST') return fail(405, 'bad_request', 'Use POST.');
+  const isEstimate = input.method === 'GET';
+  if (input.method && input.method !== 'POST' && !isEstimate) return fail(405, 'bad_request', 'Use POST.');
 
   const token = input.authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return fail(401, 'unauthorized', 'Inicie sessão para usar a leitura real de páginas.');
@@ -85,6 +88,19 @@ export async function handleAnalyzeUrl(
     return fail(502, 'internal', 'Não foi possível validar a sessão. Tente de novo.');
   }
   if (!userId) return fail(401, 'unauthorized', 'Sessão inválida ou expirada. Inicie sessão de novo.');
+
+  if (isEstimate) {
+    // Estimativa de custo antes de analisar: não lê a página nem chama a IA.
+    const { provider } = pickAiProvider(env);
+    const estimate: AnalyzeEstimate = {
+      aiAvailable: Boolean(provider),
+      provider: provider?.id ?? null,
+      model: provider?.model ?? null,
+      promptVersion: PROMPT_VERSION,
+      estimatedCostUsd: provider ? estimateCostUsd(provider, env) : null,
+    };
+    return { status: 200, body: estimate };
+  }
 
   const body = (input.body && typeof input.body === 'object' ? input.body : {}) as { url?: unknown };
   const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
@@ -109,14 +125,29 @@ export async function handleAnalyzeUrl(
   const { provider, reason } = pickAiProvider(env);
   let ai = null;
   let aiError = reason;
+  let usage: AiUsage | null = null;
   if (provider) {
     if (text.length < 80) {
       aiError = 'IA não usada: a página quase não tem texto legível (pode depender de JavaScript).';
     } else {
       try {
-        ai = await analyzeWithAi(provider, facts, text);
+        const result = await (deps.analyze ?? analyzeWithAi)(provider, facts, text, env);
+        ai = result.reading;
+        usage = result.usage;
       } catch (e) {
         aiError = `A IA falhou: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300);
+        // Resposta inválida: não há leitura, mas os tokens gastos são mostrados tal como o fornecedor os contou.
+        if (e instanceof AiCallError && e.tokens) {
+          usage = {
+            provider: provider.id,
+            model: provider.model,
+            promptVersion: PROMPT_VERSION,
+            inputTokens: e.tokens.input,
+            outputTokens: e.tokens.output,
+            costUsd: costUsd(provider.model, env, e.tokens.input, e.tokens.output),
+            attempts: 1,
+          };
+        }
       }
     }
   }
@@ -128,6 +159,8 @@ export async function handleAnalyzeUrl(
       ai,
       aiProvider: ai && provider ? `${provider.id} · ${provider.model}` : null,
       aiError: ai ? null : aiError,
+      usage,
+      promptVersion: ai ? PROMPT_VERSION : null,
     },
   };
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { applyCatalogMarks, catalogTouched, dedupeOffers, mergeOffer } from './lib/mining/library';
+import { applyCatalogMarks, catalogTouched, dedupeOffers, mergeOffer, type OfferUserPatch } from './lib/mining/library';
+import { conceptionBrief, intelOf } from './lib/mining/report';
 import { OfferBuilderModal } from './components/modals/OfferBuilderModal';
 import { OfferDetailModal } from './components/modals/OfferDetailModal';
 import { QuickActionModal } from './components/modals/QuickActionModal';
@@ -496,13 +497,28 @@ export default function App() {
   };
 
   /** Atualiza campos do utilizador numa oferta (coleções, notas). */
-  const handleUpdateOffer = (offerId: string, patch: Partial<Pick<WatchedOffer, 'collections' | 'notes'>>) => {
+  const handleUpdateOffer = (offerId: string, patch: OfferUserPatch) => {
     const list = offersRef.current.map((o) => (o.id === offerId ? { ...o, ...patch } : o));
     offersRef.current = list;
     setOffers(list);
   };
 
   const handleCloneOfferToConception = (offer: WatchedOffer) => {
+    // M6: com relatório, envia avatar, dores, mecanismo e ângulo da versão atual.
+    const intel = intelOf(offer);
+    if (intel) {
+      const brief = conceptionBrief(offer, intel);
+      loadAndRunConceptionFromExternal({
+        ideaInput: brief.ideaInput,
+        nicheHint: brief.nicheHint,
+        offerUrl: offer.url,
+        importedSourceLabel: `Relatório de Mineração · ${offer.title}`,
+      });
+      setSelectedOffer(null);
+      setActiveSection('conceptions');
+      showToast('Relatório enviado para o construtor: avatar, dores, mecanismo e ângulo.');
+      return;
+    }
     const firstDiff =
       offer.differentiationOpportunities && offer.differentiationOpportunities[0]
         ? `\nOportunidade identificada: ${offer.differentiationOpportunities[0]}`

@@ -2,7 +2,7 @@
  * Chamada do browser ao endpoint de leitura real. Envia apenas o token da
  * sessão Supabase; as chaves de IA ficam no servidor.
  */
-import type { AnalyzeUrlErrorBody, AnalyzeUrlResponse } from './analysisTypes';
+import type { AnalyzeEstimate, AnalyzeUrlErrorBody, AnalyzeUrlResponse } from './analysisTypes';
 
 export type AnalyzeUrlOutcome =
   | { ok: true; data: AnalyzeUrlResponse }
@@ -15,6 +15,23 @@ async function getAccessToken(): Promise<string | null> {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   return data.session?.access_token ?? null;
+}
+
+/** Estimativa de custo de uma análise (sem ler nenhuma página nem chamar a IA). Null sem sessão ou se falhar. */
+export async function fetchAnalyzeEstimate(): Promise<AnalyzeEstimate | null> {
+  const token = await getAccessToken();
+  if (!token) return null;
+  try {
+    const res = await fetch('/api/mining/analyze-url', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const body = (await res.json().catch(() => null)) as AnalyzeEstimate | null;
+    return res.ok && body && 'aiAvailable' in body ? body : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function analyzeUrlForReal(url: string, timeoutMs = 75_000): Promise<AnalyzeUrlOutcome> {

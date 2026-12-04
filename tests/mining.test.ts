@@ -116,7 +116,9 @@ test('endpoint: exige sessão válida', async () => {
   assert.equal(bad.status, 401);
   const notCfg = await handleAnalyzeUrl({ method: 'POST', authorization: 'Bearer x', body: { url: 'https://a.pt' } }, {});
   assert.equal(notCfg.status, 503);
-  assert.equal((await handleAnalyzeUrl({ method: 'GET', body: null }, {})).status, 405);
+  assert.equal((await handleAnalyzeUrl({ method: 'PUT', body: null }, {})).status, 405);
+  // GET é a estimativa de custo e também exige sessão.
+  assert.equal((await handleAnalyzeUrl({ method: 'GET', body: null }, {})).status, 401);
 });
 
 test('endpoint: lê a página sem IA quando falta o modelo e não expõe a chave', async () => {

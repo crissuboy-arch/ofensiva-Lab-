@@ -1,4 +1,4 @@
-import type { AdLibraryCountry, AdRecord } from '../lib/mining/analysisTypes';
+import type { AdLibraryCountry, AdRecord, AiQuotedItem, AiUsage } from '../lib/mining/analysisTypes';
 
 export type NavSectionId =
   | 'overview'
@@ -68,6 +68,71 @@ export interface WatchedOffer {
   discoveredAt?: string;
   /** Última atualização da oferta (nova leitura ou pesquisa), ISO. */
   updatedAt?: string;
+  /** M6: relatório de inteligência com versões (só ofertas com leitura real). */
+  intel?: OfferIntel;
+}
+
+/** M6: relatório em três partes. */
+export interface OfferIntelReport {
+  /** Lido da página pelo código, ou citado pela IA com excerto encontrado na página. Não editável. */
+  observed: {
+    headline: string;
+    subheadline: string;
+    prices: string[];
+    mainPrice: string;
+    mainCta: string;
+    ctas: string[];
+    checkout: string[];
+    guarantees: string[];
+    bonuses: string[];
+    faq: string[];
+    /** Blocos com aspeto de depoimento (só contados). null = não lido. */
+    testimonialBlocks: number | null;
+    proofs: AiQuotedItem[];
+    offerStack: AiQuotedItem[];
+    funnelSteps: string[];
+  };
+  /** Interpretação da IA, editável pelo utilizador. */
+  hypothesis: {
+    avatar: string;
+    targetAudience: string;
+    promise: string;
+    mechanism: string;
+    positioning: string;
+    pains: string[];
+    desires: string[];
+    objections: string[];
+    argumentStructure: string[];
+    orderBumps: string[];
+    upsells: string[];
+    angles: string[];
+    adHook: string;
+    /** Citações da IA que não foram encontradas na página. */
+    unverifiedQuotes: AiQuotedItem[];
+  };
+  /** O que a página não mostra. */
+  unavailable: string[];
+}
+
+export interface OfferIntelVersion {
+  id: string;
+  createdAt: string;
+  /** ai = análise; user = edição; restore = reposição de uma versão antiga. */
+  source: 'ai' | 'user' | 'restore';
+  provider: string | null;
+  model: string | null;
+  promptVersion: string | null;
+  /** Tokens e custo (só nas versões criadas por uma chamada à IA). */
+  usage: AiUsage | null;
+  /** Versão em que esta se baseou (edição ou reposição). */
+  basedOn?: string;
+  note?: string;
+  report: OfferIntelReport;
+}
+
+export interface OfferIntel {
+  currentId: string;
+  versions: OfferIntelVersion[];
 }
 
 /** Anúncios reais que sustentam a oferta (observados na Meta Ad Library). */

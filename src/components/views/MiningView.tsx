@@ -1,11 +1,13 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CountryName,
   MiningAnalysisEntry,
   MiningPlatform,
   WatchedOffer,
 } from '../../types/radar';
-import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
+import { analyzeUrlForReal, fetchAnalyzeEstimate } from '../../lib/mining/analyzeUrlClient';
+import type { AnalyzeEstimate } from '../../lib/mining/analysisTypes';
+import { formatUsd } from '../../lib/mining/report';
 import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
 import {
   DEFAULT_FILTERS,
@@ -17,6 +19,7 @@ import {
   sortOffers,
   type LibraryFilters,
   type LibrarySort,
+  type OfferUserPatch,
 } from '../../lib/mining/library';
 import { OfferCard, canAnalyze, type OfferCardActions } from '../mining/OfferCard';
 import { MiningShowcase } from '../mining/MiningShowcase';
@@ -70,7 +73,7 @@ interface MiningViewProps {
   onAddHistoryEntry: (entry: MiningAnalysisEntry) => void;
   /** Junta a oferta à biblioteca e devolve o id final (pode ser o de uma oferta já existente). */
   onAddDemoOffer: (offer: WatchedOffer) => string | void;
-  onUpdateOffer: (offerId: string, patch: Partial<Pick<WatchedOffer, 'collections' | 'notes'>>) => void;
+  onUpdateOffer: (offerId: string, patch: OfferUserPatch) => void;
   onToggleWatch: (offerId: string) => void;
   onGenerateConception: (offer: WatchedOffer) => void;
   onCreateProductFromOffer: (offer: WatchedOffer) => void;
@@ -101,6 +104,15 @@ export const MiningView: React.FC<MiningViewProps> = ({
   const [demoUrlNotice, setDemoUrlNotice] = useState<string | null>(null);
   /** Pesquisa paga à espera de confirmação do utilizador. */
   const [pendingAdSearch, setPendingAdSearch] = useState<{ query: string; country: AdLibraryCountry } | null>(null);
+  /** M6: custo estimado de uma análise com IA, pedido ao servidor antes de analisar. */
+  const [estimate, setEstimate] = useState<AnalyzeEstimate | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchAnalyzeEstimate().then((e) => alive && setEstimate(e));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const filters = formState.library ?? DEFAULT_FILTERS;
   const sort = formState.sort ?? 'recent';
@@ -181,10 +193,14 @@ export const MiningView: React.FC<MiningViewProps> = ({
       });
       setSelectedOfferId(finalId);
       setIsLoading(false);
+      const u = real.data.usage;
+      const costNote = u
+        ? ` Custo desta análise: ${u.costUsd !== null ? formatUsd(u.costUsd) : 'preço do modelo desconhecido'} (${u.inputTokens + u.outputTokens} tokens${u.attempts > 1 ? `, ${u.attempts} tentativas` : ''}).`
+        : '';
       setDemoUrlNotice(
         real.data.ai
-          ? `Página "${real.data.page.host}" lida e analisada com IA (${real.data.aiProvider}). Anúncios ativos e dias no ar não fazem parte desta leitura e ficam a 0.`
-          : `Dados reais extraídos de "${real.data.page.host}" (título, preços, plataformas). Interpretação da IA indisponível: ${real.data.aiError ?? 'sem detalhe'}`
+          ? `Página "${real.data.page.host}" lida e analisada com IA (${real.data.aiProvider}). Nova versão do relatório criada. Anúncios ativos e dias no ar não fazem parte desta leitura.${costNote}`
+          : `Dados reais extraídos de "${real.data.page.host}" (título, preços, plataformas). Interpretação da IA indisponível: ${real.data.aiError ?? 'sem detalhe'}${costNote}`
       );
       return;
     }
@@ -472,6 +488,13 @@ export const MiningView: React.FC<MiningViewProps> = ({
             <p className="font-body text-body-md text-on-surface-variant">
               Lê a página no servidor e analisa a oferta com IA (pode demorar até um minuto). Sem sessão iniciada, gera um exemplo fictício.
             </p>
+            {estimate && (
+              <p className="font-mono text-mono-sm text-on-surface-variant" data-testid="analyze-estimate">
+                {estimate.aiAvailable
+                  ? `Custo estimado por análise: até ${estimate.estimatedCostUsd !== null ? formatUsd(estimate.estimatedCostUsd) : 'desconhecido (modelo sem preço na tabela)'} · ${estimate.model} · prompt ${estimate.promptVersion}`
+                  : 'IA indisponível no servidor: só a leitura da página (sem custo de IA).'}
+              </p>
+            )}
           </form>
 
           {/* Keyword / Niche Search Form */}

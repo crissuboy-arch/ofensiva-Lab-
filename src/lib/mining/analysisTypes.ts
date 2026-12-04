@@ -25,6 +25,43 @@ export interface PageFacts {
   platforms: string[];
   /** Número de caracteres de texto visível extraídos. */
   textLength: number;
+  // --- M6: mais factos observados (lidos pelo código, sem IA). Opcionais nas leituras antigas.
+  /** Primeiro H1 da página. */
+  headline?: string;
+  /** Primeiro H2 depois do H1 (ou a descrição, se não houver). */
+  subheadline?: string;
+  /** Textos de botões e chamadas para ação. */
+  ctas?: string[];
+  /** Ligações para checkout encontradas na página. */
+  checkoutLinks?: { platform: string; url: string }[];
+  /** Frases que falam de garantia, reembolso ou devolução. */
+  guarantees?: string[];
+  /** Frases que falam de bónus. */
+  bonuses?: string[];
+  /** Perguntas frequentes visíveis. */
+  faq?: string[];
+  /** Blocos com aspeto de depoimento (só contados; o texto não é reproduzido). */
+  testimonialBlocks?: number;
+}
+
+/** Tokens e custo de uma chamada de IA (lidos da resposta do fornecedor). */
+export interface AiUsage {
+  provider: string;
+  model: string;
+  promptVersion: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** Custo calculado com a tabela de preços do servidor; null se o modelo não estiver na tabela. */
+  costUsd: number | null;
+  /** Número de tentativas (1 ou 2). */
+  attempts: number;
+}
+
+/** Prova ou elemento observado que a IA cita da página, com o excerto. */
+export interface AiQuotedItem {
+  text: string;
+  /** Excerto copiado da página. Verificado no servidor: se não existir na página, o item passa a hipótese. */
+  quote: string;
 }
 
 /** Leitura da oferta feita pela IA a partir dos factos e do texto da página. */
@@ -45,6 +82,26 @@ export interface AiOfferReading {
   mainPrice: string;
   /** Código ISO do país de destino mais provável (PT, BR, ES, US) ou "". */
   countryCode: string;
+  // --- M6 (opcionais nas leituras antigas)
+  /** Avatar provável (hipótese). */
+  avatar?: string;
+  desires?: string[];
+  objections?: string[];
+  /** Sequência dos blocos de argumentação da página (hipótese). */
+  argumentStructure?: string[];
+  /** CTA principal como aparece na página. */
+  mainCta?: string;
+  /** Provas e garantias visíveis, com excerto verificado. */
+  proofs?: AiQuotedItem[];
+  /** O que está incluído na oferta (entregáveis, bónus), com excerto verificado. */
+  offerStack?: AiQuotedItem[];
+  /** Order bumps e upsells prováveis (hipótese). */
+  orderBumps?: string[];
+  upsells?: string[];
+  /** O que a página não mostra. */
+  unavailable?: string[];
+  /** Itens citados cuja citação não foi encontrada na página (passam a hipótese). */
+  unverifiedQuotes?: AiQuotedItem[];
 }
 
 export interface AnalyzeUrlResponse {
@@ -54,6 +111,19 @@ export interface AnalyzeUrlResponse {
   aiProvider: string | null;
   /** Porque é que a IA não foi usada ou falhou (a leitura da página continua válida). */
   aiError: string | null;
+  /** Tokens e custo da chamada de IA (null se a IA não foi usada). */
+  usage?: AiUsage | null;
+  promptVersion?: string | null;
+}
+
+/** GET /api/mining/analyze-url: estimativa de custo antes de analisar. */
+export interface AnalyzeEstimate {
+  aiAvailable: boolean;
+  provider: string | null;
+  model: string | null;
+  promptVersion: string;
+  /** Estimativa para uma página longa (texto no limite enviado à IA); null se o preço do modelo não for conhecido. */
+  estimatedCostUsd: number | null;
 }
 
 export interface AnalyzeUrlErrorBody {

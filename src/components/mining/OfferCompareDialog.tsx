@@ -2,12 +2,12 @@ import React, { useEffect } from 'react';
 import type { WatchedOffer } from '../../types/radar';
 import { STATUS_LABEL, discoveredAt, offerLanguage, offerStatus, verifiedAds } from '../../lib/mining/library';
 import { fmtDate } from './OfferCard';
+import { INTEL_COMPARE_ROWS } from '../../lib/mining/report';
 
 const ROWS: { label: string; value: (o: WatchedOffer) => string }[] = [
   { label: 'Origem dos dados', value: (o) => STATUS_LABEL[offerStatus(o)] },
   { label: 'Nicho', value: (o) => o.niche },
   { label: 'País · idioma', value: (o) => `${o.countryName || o.countryCode}${offerLanguage(o) ? ` · ${offerLanguage(o)!.toUpperCase()}` : ''}` },
-  { label: 'Preço', value: (o) => (o.priceNumericEur > 0 ? o.priceDisplay : 'Não visível') },
   { label: 'Plataforma', value: (o) => o.platform ?? '—' },
   {
     label: 'Anúncios (verificados)',
@@ -16,10 +16,8 @@ const ROWS: { label: string; value: (o: WatchedOffer) => string }[] = [
       return a ? `${a.activeAds} ativos · ${a.daysRunning} dias no ar` : 'Sem dados recolhidos';
     },
   },
-  { label: 'Público-alvo', value: (o) => o.targetAudience || '—' },
-  { label: 'Promessa', value: (o) => o.promise },
-  { label: 'Mecanismo', value: (o) => o.mechanism },
-  { label: 'Funil', value: (o) => o.funnelSteps.join(' → ') },
+  // M6: promessa, mecanismo, avatar, preço, CTA, garantia e funil, a partir da versão atual do relatório.
+  ...INTEL_COMPARE_ROWS,
   { label: 'Fonte', value: (o) => o.source || 'Catálogo de exemplos' },
   { label: 'Descoberta', value: (o) => fmtDate(discoveredAt(o)) ?? '—' },
 ];

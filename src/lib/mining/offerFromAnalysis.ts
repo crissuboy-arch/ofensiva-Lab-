@@ -5,6 +5,7 @@
  */
 import type { CountryName, MiningPlatform, OfferRealAnalysis, WatchedOffer } from '../../types/radar';
 import type { AnalyzeUrlResponse, DetectedPrice } from './analysisTypes';
+import { pushVersion, versionFromAnalysis } from './report';
 
 const NOT_FOUND = 'Não identificado na página';
 /** Campo interpretativo sem IA: não se preenche com suposições. */
@@ -64,6 +65,7 @@ export function offerFromAnalysis(
     ? ai.funnelSteps
     : ['Página de vendas analisada', ...page.platforms.slice(0, 2).map((p) => `Checkout / tecnologia: ${p}`)];
   const sourceParts = ['Leitura real', page.host, res.aiProvider ? `IA (${res.aiProvider})` : 'sem IA'];
+  const now = opts.now ?? new Date();
 
   return {
     id: opts.id,
@@ -90,7 +92,9 @@ export function offerFromAnalysis(
     isFictionalDemo: false,
     adHook: ai?.adHook || page.headings[0] || page.title,
     isWatched: false,
-    realAnalysis: buildRealAnalysis(res, opts.now ?? new Date()),
+    realAnalysis: buildRealAnalysis(res, now),
+    // M6: primeira (ou nova) versão do relatório; a junção com o histórico é feita em mergeOffer.
+    intel: pushVersion(null, versionFromAnalysis(res, price?.raw ?? null, now.toISOString())),
   };
 }
 

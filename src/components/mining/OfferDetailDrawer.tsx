@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { MiningAnalysisEntry, WatchedOffer } from '../../types/radar';
-import { RealAnalysisPanel } from '../views/RealAnalysisPanel';
+import { IntelReportPanel } from './IntelReportPanel';
+import { intelOf, offerFieldsFromIntel } from '../../lib/mining/report';
 import { AdEvidencePanel } from '../views/AdEvidencePanel';
-import { discoveredAt, offerLanguage, toggleCollection, updatedAt, verifiedAds } from '../../lib/mining/library';
+import { discoveredAt, offerLanguage, toggleCollection, updatedAt, verifiedAds, type OfferUserPatch } from '../../lib/mining/library';
 import { OfferImage, StatusChip, canAnalyze, fmtDate } from './OfferCard';
 
 const box = 'p-3 rounded bg-surface-container-low border border-outline-variant';
@@ -19,7 +20,7 @@ export interface OfferDetailDrawerProps {
   onAnalyzeLanding: (url: string) => void;
   onGenerateConception: (offer: WatchedOffer) => void;
   onCreateProduct: (offer: WatchedOffer) => void;
-  onUpdateOffer: (offerId: string, patch: Partial<Pick<WatchedOffer, 'collections' | 'notes'>>) => void;
+  onUpdateOffer: (offerId: string, patch: OfferUserPatch) => void;
 }
 
 export function OfferDetailDrawer({
@@ -39,6 +40,7 @@ export function OfferDetailDrawer({
   const [newCollection, setNewCollection] = useState('');
   const closeRef = useRef<HTMLButtonElement>(null);
   const isAi = !!offer.realAnalysis;
+  const intel = intelOf(offer);
   const ads = verifiedAds(offer);
   const found = discoveredAt(offer);
   const updated = updatedAt(offer);
@@ -113,9 +115,18 @@ export function OfferDetailDrawer({
             <dd className="text-on-surface">{fmtDate(updated) ?? '—'}</dd>
           </dl>
 
-          {offer.realAnalysis && <RealAnalysisPanel analysis={offer.realAnalysis} />}
+          {intel && (
+            <IntelReportPanel
+              offer={offer}
+              intel={intel}
+              onChange={(next) => onUpdateOffer(offer.id, offerFieldsFromIntel(next))}
+              onSendToBuilder={() => onGenerateConception(offer)}
+            />
+          )}
           {offer.adEvidence && <AdEvidencePanel evidence={offer.adEvidence} onAnalyzeLanding={onAnalyzeLanding} />}
 
+          {!intel && (
+          <>
           <div className={box}>
             <span className={label}>Público-alvo{isAi && ' · interpretação da IA'}</span>
             <p className="font-body text-body-md text-on-surface mt-1">{offer.targetAudience || 'Não indicado'}</p>
@@ -151,6 +162,8 @@ export function OfferDetailDrawer({
                 ))}
               </ul>
             </div>
+          )}
+          </>
           )}
 
           {/* Coleções */}

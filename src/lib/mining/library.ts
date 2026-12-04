@@ -6,7 +6,28 @@
  * Regra: nenhum número aparece sem fonte. Indicadores de anúncios só existem
  * nas ofertas com `adEvidence` (Meta Ad Library via Apify).
  */
-import type { WatchedOffer } from '../../types/radar';
+import type { OfferIntel, OfferIntelVersion, WatchedOffer } from '../../types/radar';
+
+/** Versões do relatório guardadas por oferta (M6). */
+export const MAX_INTEL_VERSIONS = 20;
+
+/** Junta os históricos de relatório de duas cópias da mesma oferta (sem duplicar versões). */
+export function mergeIntel(prev: OfferIntel | undefined, incoming: OfferIntel | undefined): OfferIntel | undefined {
+  if (!prev?.versions.length) return incoming;
+  if (!incoming?.versions.length) return prev;
+  const byId = new Map<string, OfferIntelVersion>();
+  for (const v of [...prev.versions, ...incoming.versions]) byId.set(v.id, v);
+  const versions = [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // Uma nova leitura em que a IA falhou fica no histórico, mas não substitui uma versão com IA.
+  const incomingCur = incoming.versions.find((v) => v.id === incoming.currentId);
+  const prevCur = prev.versions.find((v) => v.id === prev.currentId);
+  const interpreted = (v?: OfferIntelVersion) => !!v && (v.source !== 'ai' || !!v.model);
+  const currentId = incomingCur && !interpreted(incomingCur) && interpreted(prevCur) ? prev.currentId : incoming.currentId;
+  while (versions.length > MAX_INTEL_VERSIONS) {
+    versions.splice(versions.findIndex((v) => v.id !== currentId), 1);
+  }
+  return { currentId, versions };
+}
 
 export type OfferStatus = 'demo' | 'url' | 'url-ai' | 'ads';
 
@@ -69,6 +90,11 @@ function unionOrUndefined(a?: string[], b?: string[]): string[] | undefined {
   return all.length ? all : undefined;
 }
 
+/** O que a ficha da oferta pode alterar: marcas do utilizador e o relatório (M6) com os campos que dele dependem. */
+export type OfferUserPatch = Partial<
+  Pick<WatchedOffer, 'collections' | 'notes' | 'intel' | 'promise' | 'mechanism' | 'targetAudience' | 'differentiationOpportunities' | 'adHook'>
+>;
+
 /** Campos que pertencem ao utilizador e nunca se perdem numa atualização. */
 const USER_FIELDS = ['isWatched', 'collections', 'notes'] as const;
 
@@ -99,6 +125,7 @@ export function mergeOffer(
     discoveredAt: discoveredAt(prev) ?? nowIso,
     updatedAt: nowIso,
     realAnalysis: incoming.realAnalysis ?? prev.realAnalysis,
+    intel: mergeIntel(prev.intel, incoming.intel),
     adEvidence: incoming.adEvidence ?? prev.adEvidence,
     // Os números de anúncios só vêm da pesquisa de anúncios; uma leitura de URL não os apaga.
     activeAds: incoming.adEvidence ? incoming.activeAds : prev.activeAds,
@@ -109,6 +136,13 @@ export function mergeOffer(
     for (const f of ['title', 'niche', 'targetAudience', 'promise', 'mechanism', 'funnelSteps', 'differentiationOpportunities', 'priceDisplay', 'priceNumericEur', 'imageUrl', 'imageAlt', 'adHook', 'source'] as const) {
       (merged as unknown as Record<string, unknown>)[f] = prev[f];
     }
+  }
+  // Nova leitura em que a IA falhou: os factos da página atualizam, a interpretação anterior mantém-se.
+  if (incoming.realAnalysis && !incoming.realAnalysis.inferred && prev.realAnalysis?.inferred) {
+    for (const f of ['title', 'niche', 'targetAudience', 'promise', 'mechanism', 'funnelSteps', 'differentiationOpportunities', 'adHook'] as const) {
+      (merged as unknown as Record<string, unknown>)[f] = prev[f];
+    }
+    merged.realAnalysis = { ...incoming.realAnalysis, inferred: prev.realAnalysis.inferred, aiProvider: prev.realAnalysis.aiProvider };
   }
   const next = list.filter((_, i) => i !== idx);
   return { list: [merged, ...next], id: prev.id, merged: true };
