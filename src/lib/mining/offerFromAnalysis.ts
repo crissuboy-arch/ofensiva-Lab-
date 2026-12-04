@@ -3,10 +3,12 @@
  * Mineração já mostra). Só usa dados lidos da página ou da IA; o que faltar
  * fica explicitamente marcado como não identificado.
  */
-import type { CountryName, MiningPlatform, WatchedOffer } from '../../types/radar';
+import type { CountryName, MiningPlatform, OfferRealAnalysis, WatchedOffer } from '../../types/radar';
 import type { AnalyzeUrlResponse, DetectedPrice } from './analysisTypes';
 
 const NOT_FOUND = 'Não identificado na página';
+/** Campo interpretativo sem IA: não se preenche com suposições. */
+const NO_AI = 'Não interpretado (IA indisponível)';
 
 /** Taxas aproximadas, só para ordenar e filtrar por faixa de preço. */
 const APPROX_EUR: Record<DetectedPrice['currency'], number> = { EUR: 1, BRL: 0.17, USD: 0.92 };
@@ -35,7 +37,17 @@ export function pickMainPrice(res: AnalyzeUrlResponse): DetectedPrice | null {
   if (!prices.length) return null;
   const hint = res.ai?.mainPrice?.replace(/\s/g, '');
   if (hint) {
-    const match = prices.find((p) => p.raw.replace(/\s/g, '') === hint);
+    // Só aceita a indicação da IA se apontar para um preço que está na página.
+    const match =
+      prices.find((p) => p.raw.replace(/\s/g, '') === hint) ??
+      [...prices]
+        .sort((x, y) => y.raw.length - x.raw.length)
+        .find((p) => {
+          const raw = p.raw.replace(/\s/g, '');
+          const at = hint.indexOf(raw);
+          // O preço tem de aparecer inteiro (não "R$ 3,9" dentro de "R$ 3,90").
+          return at >= 0 && !/[\d,.]/.test(hint.charAt(at + raw.length)) && !/\d/.test(hint.charAt(at - 1));
+        });
     if (match) return match;
   }
   return prices[0];
@@ -43,7 +55,7 @@ export function pickMainPrice(res: AnalyzeUrlResponse): DetectedPrice | null {
 
 export function offerFromAnalysis(
   res: AnalyzeUrlResponse,
-  opts: { id: string; fallbackImageUrl: string; platform?: MiningPlatform; niche?: string }
+  opts: { id: string; fallbackImageUrl: string; platform?: MiningPlatform; niche?: string; now?: Date }
 ): WatchedOffer {
   const { page, ai } = res;
   const countryCode = inferCountryCode(res);
@@ -69,14 +81,47 @@ export function offerFromAnalysis(
     imageUrl: page.imageUrl || opts.fallbackImageUrl,
     imageAlt: page.imageUrl ? `Imagem de partilha de ${page.host}` : `Sem imagem própria em ${page.host}`,
     url: page.finalUrl,
-    targetAudience: ai?.targetAudience || NOT_FOUND,
-    promise: ai?.promise || page.description || page.headings[0] || NOT_FOUND,
-    mechanism: ai?.mechanism || NOT_FOUND,
+    targetAudience: ai ? ai.targetAudience || NOT_FOUND : NO_AI,
+    promise: ai ? ai.promise || NOT_FOUND : NO_AI,
+    mechanism: ai ? ai.mechanism || NOT_FOUND : NO_AI,
     funnelSteps: steps,
     differentiationOpportunities: ai?.differentiationOpportunities ?? [],
     source: sourceParts.join(' · '),
     isFictionalDemo: false,
     adHook: ai?.adHook || page.headings[0] || page.title,
     isWatched: false,
+    realAnalysis: buildRealAnalysis(res, opts.now ?? new Date()),
+  };
+}
+
+/** Separa o que foi lido na página (observado) do que a IA interpretou (inferido). */
+export function buildRealAnalysis(res: AnalyzeUrlResponse, now: Date): OfferRealAnalysis {
+  const { page, ai } = res;
+  return {
+    observed: {
+      finalUrl: page.finalUrl,
+      title: page.title,
+      description: page.description,
+      headings: page.headings,
+      prices: page.prices.map((p) => p.raw),
+      platforms: page.platforms,
+      language: page.language,
+    },
+    inferred: ai
+      ? {
+          niche: ai.niche,
+          targetAudience: ai.targetAudience,
+          promise: ai.promise,
+          pains: ai.pains,
+          mechanism: ai.mechanism,
+          positioning: ai.positioning,
+          differentiationOpportunities: ai.differentiationOpportunities,
+          adHook: ai.adHook,
+          countryCode: ai.countryCode,
+        }
+      : null,
+    aiProvider: res.aiProvider,
+    aiError: res.aiError,
+    analyzedAt: now.toISOString(),
   };
 }

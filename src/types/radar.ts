@@ -54,6 +54,37 @@ export interface WatchedOffer {
   isFictionalDemo?: boolean;
   adHook: string;
   isWatched: boolean;
+  /** Só nas ofertas vindas da leitura real de um URL: separa o observado do inferido. */
+  realAnalysis?: OfferRealAnalysis;
+}
+
+/** Resultado da leitura real, com a origem de cada dado explícita. */
+export interface OfferRealAnalysis {
+  /** Lido diretamente da página, sem IA. */
+  observed: {
+    finalUrl: string;
+    title: string;
+    description: string;
+    headings: string[];
+    prices: string[];
+    platforms: string[];
+    language: string | null;
+  };
+  /** Interpretação da IA; null se a IA não foi usada ou falhou. */
+  inferred: {
+    niche: string;
+    targetAudience: string;
+    promise: string;
+    pains: string[];
+    mechanism: string;
+    positioning: string;
+    differentiationOpportunities: string[];
+    adHook: string;
+    countryCode: string;
+  } | null;
+  aiProvider: string | null;
+  aiError: string | null;
+  analyzedAt: string;
 }
 
 export interface MiningAnalysisEntry {

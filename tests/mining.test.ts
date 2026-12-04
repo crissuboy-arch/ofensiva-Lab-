@@ -164,7 +164,11 @@ test('oferta: mapeamento real, sem dados inventados', () => {
   assert.equal(semIa.countryName, 'Brasil');
   assert.equal(semIa.priceDisplay, 'BR · R$ 97,00');
   assert.equal(semIa.activeAds, 0);
-  assert.equal(semIa.mechanism, 'Não identificado na página');
+  assert.equal(semIa.mechanism, 'Não interpretado (IA indisponível)');
+  assert.equal(semIa.promise, 'Não interpretado (IA indisponível)');
+  assert.equal(semIa.realAnalysis?.inferred, null);
+  assert.deepEqual(semIa.realAnalysis?.observed.prices, ['R$ 97,00', 'R$ 37,90', 'R$ 3,90']);
+  assert.equal(semIa.realAnalysis?.aiError, 'x');
   assert.equal(semIa.imageUrl, 'https://rotina.com.br/img/capa.jpg');
   assert.match(semIa.source!, /Leitura real · rotina\.com\.br · sem IA/);
 
@@ -173,6 +177,7 @@ test('oferta: mapeamento real, sem dados inventados', () => {
       page,
       ai: {
         title: 'Rotina Leve', niche: 'Organização doméstica', targetAudience: 'Mães ocupadas', promise: 'Casa arrumada em 15 min',
+        pains: ['Casa sempre desarrumada'], positioning: 'Método rápido para quem tem pouco tempo',
         mechanism: 'Método das 3 zonas', funnelSteps: ['Página', 'Checkout Hotmart'], differentiationOpportunities: ['Versão PT'],
         adHook: 'E se 15 minutos bastassem?', mainPrice: 'R$ 37,90', countryCode: 'BR',
       },
@@ -185,4 +190,46 @@ test('oferta: mapeamento real, sem dados inventados', () => {
   assert.equal(comIa.priceNumericEur, 6.44);
   assert.equal(comIa.mechanism, 'Método das 3 zonas');
   assert.match(comIa.source!, /IA \(openai · m\)/);
+  assert.deepEqual(comIa.realAnalysis?.inferred?.pains, ['Casa sempre desarrumada']);
+  assert.equal(comIa.realAnalysis?.inferred?.positioning, 'Método rápido para quem tem pouco tempo');
+  assert.equal(comIa.activeAds, 0);
+  assert.equal(comIa.daysRunning, 0);
+});
+
+test('endpoint: se a IA falhar, a extração real é preservada e o erro é devolvido', async () => {
+  _resetRateLimit();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ error: { message: 'quota excedida' } }), { status: 429 })) as typeof fetch;
+  try {
+    const res = await handleAnalyzeUrl(
+      { method: 'POST', authorization: 'Bearer t', body: { url: 'https://rotina.com.br/' } },
+      { OPENAI_API_KEY: 'k', OPENAI_MODEL: 'gpt-4.1-mini' },
+      { verifyToken: async () => 'u3', fetchHtml: okFetch }
+    );
+    assert.equal(res.status, 200);
+    const body = res.body as AnalyzeUrlResponse;
+    assert.equal(body.ai, null);
+    assert.match(body.aiError!, /A IA falhou: openai respondeu 429: quota excedida/);
+    assert.equal(body.page.title, 'Método Rotina Leve & Feliz');
+    assert.equal(body.page.prices.length, 3);
+    const offer = offerFromAnalysis(body, { id: 'o3', fallbackImageUrl: 'f' });
+    assert.equal(offer.isFictionalDemo, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('IA: dores e posicionamento são validados e limitados', () => {
+  const r = sanitizeAiReading({ pains: ['a', 'b', 'c', 'd', 'e', 'f'], positioning: 'p'.repeat(400) });
+  assert.equal(r.pains.length, 5);
+  assert.equal(r.positioning.length, 300);
+});
+
+test('preço principal: a IA só escolhe entre preços observados', () => {
+  const { text: _t, ...page } = extractPageFacts(SAMPLE, 'https://rotina.com.br/', 'https://rotina.com.br/oferta');
+  const ai = { title: '', niche: '', targetAudience: '', promise: '', pains: [], mechanism: '', positioning: '', funnelSteps: [], differentiationOpportunities: [], adHook: '', countryCode: '' };
+  const pick = (mainPrice: string) => offerFromAnalysis({ page, ai: { ...ai, mainPrice }, aiProvider: 'x', aiError: null }, { id: 'p', fallbackImageUrl: 'f' }).priceDisplay;
+  assert.equal(pick('R$ 37,90 à vista'), 'BR · R$ 37,90');
+  assert.equal(pick('R$ 49,00'), 'BR · R$ 97,00', 'preço inexistente na página é ignorado');
+  assert.equal(pick('R$ 3,9'), 'BR · R$ 97,00', 'não aceita correspondência parcial');
 });

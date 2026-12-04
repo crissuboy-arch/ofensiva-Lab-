@@ -33,7 +33,11 @@ export interface AiOfferReading {
   niche: string;
   targetAudience: string;
   promise: string;
+  /** Dores/problemas do público que a página aborda. */
+  pains: string[];
   mechanism: string;
+  /** Como a oferta se posiciona face às alternativas. */
+  positioning: string;
   funnelSteps: string[];
   differentiationOpportunities: string[];
   adHook: string;

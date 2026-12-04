@@ -423,7 +423,11 @@ export default function App() {
 
   const handleAddOffer = (newOffer: WatchedOffer) => {
     setOffers((prev) => [newOffer, ...prev]);
-    showToast(`Oferta "${newOffer.title}" adicionada ao catálogo demonstrativo.`);
+    showToast(
+      newOffer.isFictionalDemo === false
+        ? `Oferta "${newOffer.title}" adicionada (leitura real da página).`
+        : `Oferta "${newOffer.title}" adicionada ao catálogo demonstrativo.`
+    );
   };
 
   const handleCloneOfferToConception = (offer: WatchedOffer) => {

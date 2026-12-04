@@ -7,6 +7,7 @@ import {
 } from '../../types/radar';
 import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
 import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
+import { RealAnalysisPanel } from './RealAnalysisPanel';
 
 const DEMO_IMAGE_URL =
   'https://lh3.googleusercontent.com/aida/ALJJyrCd_pOqopO2Opdo2dqEujYDOOtkQbE2UnHZLswsFKT8ffFu-7XX4bLbDQslXhoYsgwDM9XHTCZElxaPa37273IOCM9GH3YYOYwu3mjMfZxK8O61fswgdw2iD9UpthyeDYTt4WuuTETKI1O11NIGROSh1qHhUpw-JC-CZMW6s25LFm5Qjg3U6_kklhknNEWbDmffzI6kCWsVmymQDXyoW1G3IHkLHUASnVZAIBWM8IcMbOkuzjEMMcoQzk0bg6ua05ApV4hz';
@@ -151,7 +152,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
       setDemoUrlNotice(
         real.data.ai
           ? `Página "${real.data.page.host}" lida e analisada com IA (${real.data.aiProvider}). Anúncios ativos e dias no ar não fazem parte desta leitura e ficam a 0.`
-          : `Página "${real.data.page.host}" lida a sério (título, preços, plataformas). ${real.data.aiError ?? ''}`
+          : `Dados reais extraídos de "${real.data.page.host}" (título, preços, plataformas). Interpretação da IA indisponível: ${real.data.aiError ?? 'sem detalhe'}`
       );
       return;
     }
@@ -613,7 +614,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                           <span aria-hidden="true">·</span>
                           <span>{offer.countryName || offer.countryCode}</span>
                           <span aria-hidden="true">·</span>
-                          <span>Exemplo fictício</span>
+                          <span>{offer.isFictionalDemo === false ? 'Leitura real' : 'Exemplo fictício'}</span>
                         </div>
                         <h3 className="font-headline text-headline-md text-on-surface">
                           {offer.title}
@@ -765,7 +766,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                     {activeOffer.niche} · {activeOffer.priceDisplay}
                   </span>
                   <span className="font-mono text-mono-sm text-on-surface-variant">
-                    Exemplo fictício
+                    {activeOffer.isFictionalDemo === false ? 'Leitura real' : 'Exemplo fictício'}
                   </span>
                 </div>
                 <h2 className="font-headline text-headline-lg text-on-surface">
@@ -777,9 +778,11 @@ export const MiningView: React.FC<MiningViewProps> = ({
               </header>
 
               <div className="flex flex-col gap-gutter-sm">
+                {activeOffer.realAnalysis && <RealAnalysisPanel analysis={activeOffer.realAnalysis} />}
+
                 <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
                   <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Público-alvo
+                    Público-alvo{activeOffer.realAnalysis && ' · interpretação da IA'}
                   </span>
                   <p className="font-body text-body-md text-on-surface mt-1">
                     {activeOffer.targetAudience || 'Público digital de entrada'}
@@ -788,7 +791,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
 
                 <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
                   <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Promessa principal
+                    Promessa principal{activeOffer.realAnalysis && ' · interpretação da IA'}
                   </span>
                   <p className="font-body text-body-md text-on-surface mt-1">
                     {activeOffer.promise}
@@ -797,7 +800,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
 
                 <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
                   <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Mecanismo apresentado
+                    Mecanismo apresentado{activeOffer.realAnalysis && ' · interpretação da IA'}
                   </span>
                   <p className="font-body text-body-md text-on-surface mt-1">
                     {activeOffer.mechanism}
