@@ -91,7 +91,7 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m8-clonador-paginas`): (a publicar depois deste commit)
+  - Preview atual (branch `m8-clonador-paginas`): https://ofensiva-lab-radar-g2tw7n6iq-crissuboy-9102s-projects.vercel.app (commit `fb9236a`; `/api/pages/structure` e `/api/mining/analyze-url` respondem 401 sem sessão)
   - Preview da M7 (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
   - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
   - O projeto está ligado ao GitHub: cada push de uma branch cria também uma Preview automática (nunca produção).
