@@ -1,6 +1,8 @@
 # Etapa 3 — Login e gravação na conta
 
 **Estado:** implementado atrás da flag `VITE_SUPABASE_ENABLED`, que continua `false`.
+A migração `20261204100000_radar_list_position.sql` foi aplicada no projeto em 2026-12-04.
+Validação real: `check:remote:sync` 19/19 e `check:remote:auth` 72/72.
 Com a flag desligada, a app é exatamente a de antes: o JS gerado é idêntico ao da Etapa 1.
 
 ## Como funciona (com a flag ligada)
@@ -28,7 +30,6 @@ Com a flag desligada, a app é exatamente a de antes: o JS gerado é idêntico a
    - O `localStorage` nunca é apagado com dados que não estejam na nuvem e na cópia de segurança.
 
 ## Pendente
-- **SQL `supabase/migrations/20261204100000_radar_list_position.sql`**: é aditivo e tem de ser corrido no SQL Editor antes de ligar a flag. Sem ele, a ordem das listas não é reposta no restauro noutro dispositivo.
 - **Terminar sessão** mantém os dados no navegador. Num computador partilhado, a próxima conta que entrar não os recebe: são limpos depois da cópia de segurança. Falta uma opção "apagar dados deste navegador ao sair".
 - **Recuperação de palavra-passe** ainda não está implementada.
 
