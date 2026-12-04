@@ -2,7 +2,7 @@
  * Extração de factos de uma página de vendas, sem dependências e sem IA.
  * Tudo o que sai daqui foi lido diretamente do HTML.
  */
-import type { DetectedPrice, PageFacts } from '../../src/lib/mining/analysisTypes';
+import type { DetectedPrice, PageFacts } from '../../src/lib/mining/analysisTypes.js';
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', euro: '€', copy: '©', reg: '®',

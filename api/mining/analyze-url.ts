@@ -4,7 +4,7 @@
  * As chaves de IA são lidas de process.env no servidor e nunca chegam ao browser.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { serveAnalyzeUrl } from '../../server/mining/nodeAdapter';
+import { serveAnalyzeUrl } from '../../server/mining/nodeAdapter.js';
 
 export const config = { maxDuration: 60 };
 

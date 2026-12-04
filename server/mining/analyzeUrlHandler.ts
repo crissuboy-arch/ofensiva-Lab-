@@ -3,10 +3,10 @@
  * Lógica do endpoint POST /api/mining/analyze-url, independente do servidor
  * (usada pela função Vercel em api/ e pelo middleware do Vite em desenvolvimento).
  */
-import type { AiUsage, AnalyzeEstimate, AnalyzeUrlErrorBody, AnalyzeUrlResponse } from '../../src/lib/mining/analysisTypes';
-import { AiCallError, PROMPT_VERSION, analyzeWithAi, costUsd, estimateCostUsd, pickAiProvider, type ServerEnv } from './aiAnalyze';
-import { extractPageFacts } from './extractPage';
-import { SafeFetchError, safeFetchHtml } from './safeFetch';
+import type { AiUsage, AnalyzeEstimate, AnalyzeUrlErrorBody, AnalyzeUrlResponse } from '../../src/lib/mining/analysisTypes.js';
+import { AiCallError, PROMPT_VERSION, analyzeWithAi, costUsd, estimateCostUsd, pickAiProvider, type ServerEnv } from './aiAnalyze.js';
+import { extractPageFacts } from './extractPage.js';
+import { SafeFetchError, safeFetchHtml } from './safeFetch.js';
 
 export interface HandlerResult {
   status: number;

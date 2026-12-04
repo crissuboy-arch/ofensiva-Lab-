@@ -1,9 +1,9 @@
 /// <reference types="node" />
 /** Liga handleAnalyzeUrl a um pedido/resposta Node (Vercel e middleware do Vite). */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleAnalyzeUrl } from './analyzeUrlHandler';
-import { handleSearchAds } from './searchAdsHandler';
-import type { ServerEnv } from './aiAnalyze';
+import { handleAnalyzeUrl } from './analyzeUrlHandler.js';
+import { handleSearchAds } from './searchAdsHandler.js';
+import type { ServerEnv } from './aiAnalyze.js';
 
 const MAX_BODY = 8 * 1024;
 

@@ -13,7 +13,7 @@
  *  - Hipótese da IA: avatar, desejos, objeções, estrutura, mecanismo, bumps/upsells prováveis;
  *  - Não disponível: o que a página não mostra.
  */
-import type { AiOfferReading, AiQuotedItem, AiUsage, PageFacts } from '../../src/lib/mining/analysisTypes';
+import type { AiOfferReading, AiQuotedItem, AiUsage, PageFacts } from '../../src/lib/mining/analysisTypes.js';
 
 export type ServerEnv = Record<string, string | undefined>;
 

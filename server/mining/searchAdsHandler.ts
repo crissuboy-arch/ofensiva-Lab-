@@ -10,10 +10,10 @@ import {
   type AdLibraryCountry,
   type AnalyzeUrlErrorBody,
   type SearchAdsResponse,
-} from '../../src/lib/mining/analysisTypes';
-import type { ServerEnv } from './aiAnalyze';
-import { ApifyError, searchAdLibrary } from './adSearch';
-import { verifySupabaseToken } from './analyzeUrlHandler';
+} from '../../src/lib/mining/analysisTypes.js';
+import type { ServerEnv } from './aiAnalyze.js';
+import { ApifyError, searchAdLibrary } from './adSearch.js';
+import { verifySupabaseToken } from './analyzeUrlHandler.js';
 
 export interface SearchAdsResult {
   status: number;

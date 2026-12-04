@@ -11,7 +11,7 @@ import {
   APIFY_PRICE_PER_AD_USD,
   type AdLibraryCountry,
   type AdRecord,
-} from '../../src/lib/mining/analysisTypes';
+} from '../../src/lib/mining/analysisTypes.js';
 
 export const APIFY_ACTOR = 'apify~facebook-ads-scraper';
 
