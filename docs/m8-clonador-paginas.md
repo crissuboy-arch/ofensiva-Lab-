@@ -1,6 +1,6 @@
 # M8 — Clonador de páginas (estrutura → página própria)
 
-**Estado:** implementado na branch `m8-clonador-paginas`, criada a partir da `main` local (`90a622f`, com a M7 integrada). A `main` remota não foi alterada.
+**Estado:** aprovado e integrado na `main` **local** (fast-forward). Implementado na branch `m8-clonador-paginas`, criada a partir da `main` local (`90a622f`, com a M7 integrada). A `main` remota não foi alterada.
 **SQL:** nenhum. Tudo fica em `SalesPageRecord`, que a sincronização já guarda em `sales_pages.data` (jsonb).
 **IA:** nenhuma chamada nova e nenhum custo. A leitura da estrutura é feita por regras. A captura de ecrã serve só de referência visual.
 

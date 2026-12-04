@@ -55,18 +55,17 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 | Atalho "Analisar URL Concorrente" com leitura real | feito, **não aprovado** (sem teste no browser) | `etapa-7-atalho-url-real` (`be45219`) |
 | Plano mestre (diagnóstico e backlog M5–M13) | documento | `plano-mestre-radar` → `docs/plano-mestre-radar.md` |
 | M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída e aprovada, integrada na `main` **local** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
-| M8 Clonador de páginas (estrutura → página própria, mapa editável, verificação, tablet, duplicar) | concluída, **à espera de aprovação** (não integrada na `main`) | `m8-clonador-paginas` → `docs/m8-clonador-paginas.md` |
+| M8 Clonador de páginas (estrutura → página própria, mapa editável, verificação, tablet, duplicar) | concluída e aprovada, integrada na `main` **local** | `m8-clonador-paginas` → `docs/m8-clonador-paginas.md` |
 | M9 Fábrica de criativos | por fazer (interface local) | — |
 | M10 eBooks e entregáveis | por fazer (interface local) | — |
 | M11 Checkout, M12 Publicação/analytics, M13 Planos e quotas | por fazer | — |
 
 **Git:**
-- A `main` **local** inclui as etapas 1–6, M5, M6 e M7 (o mesmo commit que a branch `m7-construtor-ofertas`). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
+- A `main` **local** inclui as etapas 1–6, M5, M6, M7 e M8 (o mesmo commit que a branch `m8-clonador-paginas`). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
 - As branches de trabalho e de segurança foram enviadas para o GitHub sem force push:
   - `seguranca-main-antes-integracao` (`fbd2522`) e `recuperacao-antes-publicacao-20261204` são pontos de recuperação.
   - A `main` remota não foi alterada.
-- A branch `m8-clonador-paginas` parte da `main` local (`90a622f`) e contém a M8, ainda por aprovar.
-- Para continuar, partir da branch **`m8-clonador-paginas`** (tudo o que está aprovado + M8). Se a M8 não for aprovada, partir da `m7-construtor-ofertas`.
+- Para continuar, partir da branch **`m8-clonador-paginas`**, que contém tudo o que está aprovado, incluindo a M8.
 
 ## 5. Supabase e Apify
 - **Supabase:**
@@ -116,7 +115,7 @@ npm run check:remote   # verificações no Supabase real (precisam de .env.local
 1. `git fetch && git checkout m8-clonador-paginas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
 2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md`, `docs/m7-construtor-ofertas.md` e `docs/m8-clonador-paginas.md`.
 3. Pedir ao dono:
-   - a aprovação da M8 (e autorização para a integrar na `main` local);
+   - a aprovação do plano da M9;
    - a decisão sobre o atalho `be45219`;
    - as variáveis da Vercel (coladas por ele) e o URL de redirecionamento da Preview no Supabase.
 4. Só depois de aprovada:
