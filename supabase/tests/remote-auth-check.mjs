@@ -105,7 +105,7 @@ try {
     data?.length ? fail('profiles: B alterou o perfil de A') : ok('profiles: B não altera o perfil de A');
   }
 
-  // ------------------------------------------------- 9 tabelas com owner_id
+  // ------------------------------------------------- 11 tabelas com owner_id
   const sha = createHash('sha256').update(RUN).digest('hex');
   const tables = [
     { t: 'products', pk: 'id', row: { id: `${RUN}-p`, name: 'teste', data: { id: `${RUN}-p` } } },
@@ -117,6 +117,8 @@ try {
     { t: 'workspace_state', pk: 'key', row: { key: 'seasonal_idea_form', data: { test: RUN } } },
     { t: 'media_assets', pk: 'object_path', row: { object_path: `${A.uid}/${RUN}/x.png`, mime_type: 'image/png', size_bytes: 1, sha256: sha } },
     { t: 'migration_runs', pk: 'snapshot_sha256', row: { snapshot_sha256: sha } },
+    { t: 'mined_offers', pk: 'id', row: { id: `${RUN}-m`, title: 'teste', data: {} } },
+    { t: 'mining_history', pk: 'id', row: { id: `${RUN}-h`, query: 'teste', data: {} } },
   ];
 
   // workspace_state pode já ter linha real de A: não arriscar sobrescrever.

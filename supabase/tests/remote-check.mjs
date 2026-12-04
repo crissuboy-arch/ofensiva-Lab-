@@ -36,6 +36,7 @@ const fail = (m) => { console.log('FAIL', m); failures++; };
 const TABLES = [
   'profiles', 'products', 'built_offers', 'sales_pages', 'creative_briefs',
   'creatives', 'deliverables', 'workspace_state', 'media_assets', 'migration_runs',
+  'mined_offers', 'mining_history',
 ];
 
 for (const table of TABLES) {

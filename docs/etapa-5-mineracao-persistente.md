@@ -1,7 +1,12 @@
 # Etapa 5 — Mineração guardada na conta
 
 **Estado:** implementado na branch `etapa-5-mineracao-persistente`. Sem push, merge nem deploy.
-**SQL:** `supabase/migrations/20261204150000_radar_mining.sql`, por correr no projeto.
+**SQL:** `supabase/migrations/20261204150000_radar_mining.sql`, aplicado no projeto em 2026-12-04.
+**Validação real:**
+- `check:remote`: as 12 tabelas existem e estão fechadas para anon;
+- `check:remote:auth`: 84/84 (inclui as 2 tabelas novas);
+- `check:remote:sync`: 19/19, com ofertas e histórico no ciclo migrar → editar → restaurar;
+- a oferta e o histórico que já estavam no navegador da conta principal foram enviados automaticamente na gravação seguinte.
 
 ## O que muda
 - **As ofertas mineradas ficam guardadas.** Ficam neste navegador (`radar_mined_offers_v1`) e na conta (`mined_offers`). Inclui:
