@@ -1,3 +1,5 @@
+import type { AdLibraryCountry, AdRecord } from '../lib/mining/analysisTypes';
+
 export type NavSectionId =
   | 'overview'
   | 'calendar'
@@ -56,6 +58,19 @@ export interface WatchedOffer {
   isWatched: boolean;
   /** Só nas ofertas vindas da leitura real de um URL: separa o observado do inferido. */
   realAnalysis?: OfferRealAnalysis;
+  /** Só nas ofertas vindas de uma pesquisa real na Meta Ad Library (Apify). */
+  adEvidence?: OfferAdEvidence;
+}
+
+/** Anúncios reais que sustentam a oferta (observados na Meta Ad Library). */
+export interface OfferAdEvidence {
+  query: string;
+  country: AdLibraryCountry;
+  libraryUrl: string;
+  searchedAt: string;
+  /** Total de anúncios devolvidos pela pesquisa (amostra limitada). */
+  sampleSize: number;
+  ads: AdRecord[];
 }
 
 /** Resultado da leitura real, com a origem de cada dado explícita. */

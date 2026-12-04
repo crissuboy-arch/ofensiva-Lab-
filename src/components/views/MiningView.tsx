@@ -8,6 +8,17 @@ import {
 import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
 import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
 import { RealAnalysisPanel } from './RealAnalysisPanel';
+import { AdEvidencePanel } from './AdEvidencePanel';
+import { getSessionToken, searchAdsForReal } from '../../lib/mining/searchAdsClient';
+import { offersFromAds } from '../../lib/mining/offersFromAds';
+import {
+  ADS_PER_SEARCH,
+  APIFY_PRICE_PER_AD_USD,
+  type AdLibraryCountry,
+} from '../../lib/mining/analysisTypes';
+
+const AD_COUNTRY: Record<string, AdLibraryCountry> = { Portugal: 'PT', Brasil: 'BR', Espanha: 'ES' };
+const MAX_SEARCH_COST = (ADS_PER_SEARCH * APIFY_PRICE_PER_AD_USD).toFixed(2).replace('.', ',');
 
 /** "Hoje, 11:20", "Ontem, 18:40" ou "02/12, 09:15". */
 function formatWhen(iso: string, now = new Date()): string {
@@ -62,6 +73,8 @@ export const MiningView: React.FC<MiningViewProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [demoUrlNotice, setDemoUrlNotice] = useState<string | null>(null);
+  /** Pesquisa paga à espera de confirmação do utilizador. */
+  const [pendingAdSearch, setPendingAdSearch] = useState<{ query: string; country: AdLibraryCountry } | null>(null);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(offers.map((o) => o.niche)));
@@ -246,10 +259,62 @@ export const MiningView: React.FC<MiningViewProps> = ({
     }, 450);
   };
 
-  const handleSearchOpportunities = (e: React.FormEvent) => {
+  const handleSearchOpportunities = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setDemoUrlNotice(null);
+    setPendingAdSearch(null);
+    const query = formState.keyword.trim();
+    // Com palavra-chave e sessão: pesquisa real (paga) depois de confirmar o custo.
+    if (query.length >= 2 && (await getSessionToken())) {
+      setPendingAdSearch({ query, country: AD_COUNTRY[formState.country] ?? 'ALL' });
+      return;
+    }
+    if (query.length >= 2) {
+      setDemoUrlNotice('Para pesquisar anúncios reais na Meta Ad Library, inicie sessão na conta. Por agora, só foi filtrado o catálogo de exemplos.');
+    }
+    filterCatalog();
+  };
+
+  const runAdSearch = async () => {
+    if (!pendingAdSearch) return;
+    const { query, country } = pendingAdSearch;
+    setPendingAdSearch(null);
+    setIsLoading(true);
+    const result = await searchAdsForReal(query, country);
+    setIsLoading(false);
+    if (!result.ok) {
+      setErrorMessage(`Pesquisa de anúncios: ${result.reason}`);
+      return;
+    }
+    const found = offersFromAds(result.data, { idPrefix: `oferta-ads-${Date.now()}`, fallbackImageUrl: DEMO_IMAGE_URL });
+    // handleAddOffer coloca cada oferta no topo: adiciona do fim para o início para manter a ordem.
+    [...found].reverse().forEach(onAddDemoOffer);
+    onAddHistoryEntry({
+      id: `hist-${Date.now()}`,
+      type: 'search',
+      query,
+      country: country === 'ALL' ? 'Todos' : country,
+      category: 'Todas',
+      platform: 'Meta Ad Library',
+      timestamp: 'Agora mesmo',
+      createdAt: new Date().toISOString(),
+      resultCount: found.length,
+      modeLabel: 'Meta Ad Library (Apify)',
+      offerId: found[0]?.id,
+    });
+    // Mostra os resultados: limpa filtros que os poderiam esconder (a palavra-chave mantém-se).
+    onChangeFormState({ ...formState, category: 'Todas', platform: 'Todas', priceRange: 'all' });
+    if (found[0]) setSelectedOfferId(found[0].id);
+    const cost = result.data.estimatedCostUsd.toFixed(3).replace('.', ',');
+    setDemoUrlNotice(
+      result.data.ads.length
+        ? `${result.data.ads.length} anúncios ativos reais encontrados na Meta Ad Library, agrupados em ${found.length} ofertas (por anunciante e página de destino). Custo ≈ ${cost} USD.`
+        : `Nenhum anúncio ativo encontrado para "${query}". Custo ≈ ${cost} USD.`
+    );
+  };
+
+  const filterCatalog = () => {
     setIsLoading(true);
 
     setTimeout(() => {
@@ -331,13 +396,13 @@ export const MiningView: React.FC<MiningViewProps> = ({
             Mineração de Ofertas
           </h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Pesquise oportunidades no catálogo de exemplos ou analise a página real de um concorrente.
+            Pesquise anúncios ativos reais na Meta Ad Library ou analise a página real de um concorrente. O catálogo de exemplos continua disponível.
           </p>
         </div>
 
         <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant self-start">
           <span className="w-2 h-2 rounded-full bg-primary" aria-hidden="true" />
-          <span>Catálogo de exemplos · Leitura de URL real</span>
+          <span>Anúncios reais (Meta) · Leitura de URL real · Exemplos fictícios</span>
         </span>
       </section>
 
@@ -413,9 +478,32 @@ export const MiningView: React.FC<MiningViewProps> = ({
                 Pesquisar oportunidades
               </button>
             </div>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Filtra o catálogo de exemplos fictícios e regista a pesquisa no histórico abaixo.
-            </p>
+            {pendingAdSearch ? (
+              <div role="alertdialog" aria-label="Confirmar pesquisa paga" className="rounded bg-surface-container border border-primary/50 p-gutter-sm flex flex-col gap-gutter-sm">
+                <p className="font-body text-body-md text-on-surface">
+                  Pesquisar anúncios ativos reais de <strong>"{pendingAdSearch.query}"</strong> na Meta Ad Library
+                  ({pendingAdSearch.country === 'ALL' ? 'todos os países' : pendingAdSearch.country}). Até {ADS_PER_SEARCH} anúncios,
+                  custo máximo ≈ {MAX_SEARCH_COST} USD dos créditos Apify. Demora cerca de 1 minuto.
+                </p>
+                <div className="flex flex-wrap gap-gutter-sm">
+                  <button type="button" onClick={runAdSearch} className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90">
+                    Confirmar pesquisa
+                  </button>
+                  <button type="button" onClick={() => { setPendingAdSearch(null); filterCatalog(); }} className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg">
+                    Só filtrar exemplos
+                  </button>
+                  <button type="button" onClick={() => setPendingAdSearch(null)} className="px-3 py-1.5 rounded text-on-surface-variant font-label text-label-lg hover:text-on-surface">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="font-body text-body-md text-on-surface-variant">
+                {isLoading
+                  ? 'A pesquisar…'
+                  : `Com sessão iniciada, pesquisa anúncios ativos reais na Meta Ad Library (até ${ADS_PER_SEARCH}, ≈ ${MAX_SEARCH_COST} USD, pede confirmação). Sem palavra-chave, filtra o catálogo de exemplos.`}
+              </p>
+            )}
           </form>
         </div>
 
@@ -794,6 +882,16 @@ export const MiningView: React.FC<MiningViewProps> = ({
 
               <div className="flex flex-col gap-gutter-sm">
                 {activeOffer.realAnalysis && <RealAnalysisPanel analysis={activeOffer.realAnalysis} />}
+                {activeOffer.adEvidence && (
+                  <AdEvidencePanel
+                    evidence={activeOffer.adEvidence}
+                    onAnalyzeLanding={(url) => {
+                      onChangeFormState({ ...formState, urlInput: url });
+                      setDemoUrlNotice('Página de destino colocada no campo "URL de página de vendas". Clique em "Analisar URL" para a ler com IA.');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                )}
 
                 <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
                   <span className="font-mono text-mono-sm text-on-surface-variant uppercase">

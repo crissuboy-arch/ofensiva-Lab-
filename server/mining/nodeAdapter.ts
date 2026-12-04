@@ -2,6 +2,7 @@
 /** Liga handleAnalyzeUrl a um pedido/resposta Node (Vercel e middleware do Vite). */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleAnalyzeUrl } from './analyzeUrlHandler';
+import { handleSearchAds } from './searchAdsHandler';
 import type { ServerEnv } from './aiAnalyze';
 
 const MAX_BODY = 8 * 1024;
@@ -36,22 +37,32 @@ function safeParse(s: string): unknown {
   }
 }
 
-export async function serveAnalyzeUrl(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {
+type JsonHandler = (
+  input: { method?: string; authorization?: string | null; body: unknown },
+  env: ServerEnv
+) => Promise<{ status: number; body: unknown }>;
+
+async function serveJson(req: IncomingMessage, res: ServerResponse, env: ServerEnv, handler: JsonHandler, label: string) {
   let status = 500;
   let payload: unknown = { code: 'internal', error: 'Erro interno.' };
   try {
     const body = req.method === 'POST' ? await readJsonBody(req) : null;
-    const result = await handleAnalyzeUrl(
-      { method: req.method, authorization: req.headers.authorization ?? null, body },
-      env
-    );
+    const result = await handler({ method: req.method, authorization: req.headers.authorization ?? null, body }, env);
     status = result.status;
     payload = result.body;
   } catch (e) {
-    console.error('[analyze-url]', e);
+    console.error(`[${label}]`, e);
   }
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(payload));
+}
+
+export function serveAnalyzeUrl(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {
+  return serveJson(req, res, env, (i, e) => handleAnalyzeUrl(i, e), 'analyze-url');
+}
+
+export function serveSearchAds(req: IncomingMessage, res: ServerResponse, env: ServerEnv): Promise<void> {
+  return serveJson(req, res, env, (i, e) => handleSearchAds(i, e), 'search-ads');
 }

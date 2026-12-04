@@ -25,7 +25,7 @@ const fail = (status: number, code: AnalyzeUrlErrorBody['code'], error: string):
   body: { code, error },
 });
 
-async function verifySupabaseToken(token: string, env: ServerEnv): Promise<string | null> {
+export async function verifySupabaseToken(token: string, env: ServerEnv): Promise<string | null> {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
   const key = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('not_configured');

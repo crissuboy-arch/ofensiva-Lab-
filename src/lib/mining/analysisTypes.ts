@@ -66,5 +66,49 @@ export interface AnalyzeUrlErrorBody {
     | 'not_html'
     | 'rate_limited'
     | 'not_configured'
+    | 'upstream_failed'
     | 'internal';
 }
+
+// ---------------------------------------------------------------------------
+// Pesquisa de anúncios (Meta Ad Library via Apify): POST /api/mining/search-ads
+// ---------------------------------------------------------------------------
+
+/** País da Ad Library: código ISO de 2 letras ou "ALL". */
+export type AdLibraryCountry = 'PT' | 'BR' | 'ES' | 'US' | 'ALL';
+
+/** Um anúncio tal como aparece na Meta Ad Library (só dados observados). */
+export interface AdRecord {
+  adArchiveId: string;
+  pageId: string;
+  pageName: string;
+  isActive: boolean;
+  /** Data de início (ISO). */
+  startDate: string | null;
+  /** Data de fim ou da última vez visto ativo (ISO). */
+  endDate: string | null;
+  /** Variações agrupadas pela Meta neste anúncio. */
+  variations: number;
+  body: string;
+  title: string;
+  ctaText: string;
+  linkUrl: string | null;
+  displayFormat: string;
+  imageUrl: string | null;
+  platforms: string[];
+}
+
+export interface SearchAdsResponse {
+  query: string;
+  country: AdLibraryCountry;
+  /** URL da pesquisa na Ad Library, para abrir e conferir. */
+  libraryUrl: string;
+  ads: AdRecord[];
+  /** Custo estimado desta pesquisa em USD (anúncios devolvidos × preço por anúncio). */
+  estimatedCostUsd: number;
+  searchedAt: string;
+}
+
+export const ADS_PER_SEARCH = 20;
+/** Preço por anúncio do Actor apify/facebook-ads-scraper no plano Starter (BRONZE). */
+export const APIFY_PRICE_PER_AD_USD = 0.005;

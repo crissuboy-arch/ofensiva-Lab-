@@ -464,7 +464,9 @@ export default function App() {
   const handleAddOffer = (newOffer: WatchedOffer) => {
     setOffers((prev) => [newOffer, ...prev]);
     showToast(
-      newOffer.isFictionalDemo === false
+      newOffer.adEvidence
+        ? `Oferta "${newOffer.title}" adicionada (anúncios reais da Meta Ad Library).`
+        : newOffer.isFictionalDemo === false
         ? `Oferta "${newOffer.title}" adicionada (leitura real da página).`
         : `Oferta "${newOffer.title}" adicionada ao catálogo demonstrativo.`
     );
