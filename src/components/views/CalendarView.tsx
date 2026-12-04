@@ -20,8 +20,11 @@ const WEEKDAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 const COUNTRIES: CountryName[] = ['Portugal', 'Brasil', 'Espanha'];
 
-// Reference current date aligned with workspace runtime (2026-12-03)
-const TODAY_ISO = '2026-12-03';
+/** Data de hoje no fuso horário do utilizador (AAAA-MM-DD). */
+function getTodayIso(): string {
+  const now = new Date();
+  return formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+}
 
 function parseIsoDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
@@ -36,7 +39,7 @@ function formatIsoDate(year: number, monthIndex: number, day: number): string {
 
 function computeCountdownLabel(isoDate: string): { text: string; isPositive: boolean } {
   const target = parseIsoDate(isoDate);
-  const today = parseIsoDate(TODAY_ISO);
+  const today = parseIsoDate(getTodayIso());
   const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) return { text: 'Hoje', isPositive: true };
@@ -68,9 +71,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onBuildOfferFromEvent,
   onBackToOverview,
 }) => {
-  const [viewYear, setViewYear] = useState<number>(2026);
-  const [viewMonth, setViewMonth] = useState<number>(11); // December (0-indexed)
-  const [selectedIsoDate, setSelectedIsoDate] = useState<string>('2026-12-15');
+  const todayIso = getTodayIso();
+  const todayDate = parseIsoDate(todayIso);
+  const [viewYear, setViewYear] = useState<number>(() => todayDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState<number>(() => todayDate.getMonth());
+  // Começa no próximo evento deste mês (como antes); sem eventos, no dia de hoje.
+  const [selectedIsoDate, setSelectedIsoDate] = useState<string>(() => {
+    const monthPrefix = todayIso.slice(0, 7);
+    const upcoming = opportunities
+      .filter((o) => o.country === selectedCountry && o.isoDate >= todayIso && o.isoDate.startsWith(monthPrefix))
+      .map((o) => o.isoDate)
+      .sort();
+    return upcoming[0] ?? todayIso;
+  });
 
   const countryEvents = useMemo(
     () => opportunities.filter((item) => item.country === selectedCountry),
@@ -147,10 +160,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleJumpToday = () => {
-    const today = parseIsoDate(TODAY_ISO);
+    const iso = getTodayIso();
+    const today = parseIsoDate(iso);
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
-    setSelectedIsoDate(TODAY_ISO);
+    setSelectedIsoDate(iso);
   };
 
   const selectedDayEvents = eventsByIso.get(selectedIsoDate) || [];
@@ -261,7 +275,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   onChange={(e) => setViewYear(Number(e.target.value))}
                   className="rounded bg-surface-container-low border border-outline-variant px-2.5 py-1.5 font-mono text-mono-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
                 >
-                  {[2026, 2027, 2028].map((yr) => (
+                  {Array.from(new Set([todayDate.getFullYear(), todayDate.getFullYear() + 1, todayDate.getFullYear() + 2, viewYear]))
+                    .sort((a, b) => a - b)
+                    .map((yr) => (
                     <option key={yr} value={yr}>
                       {yr}
                     </option>
@@ -284,7 +300,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               onClick={handleJumpToday}
               className="px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant hover:border-outline font-label text-label-sm text-on-surface transition-colors whitespace-nowrap"
             >
-              Hoje (03 Dez)
+              Hoje ({String(todayDate.getDate()).padStart(2, '0')} {MONTH_NAMES[todayDate.getMonth()].slice(0, 3)})
             </button>
           </header>
 
@@ -314,7 +330,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               }
 
               const dayEvents = eventsByIso.get(cell.iso) || [];
-              const isToday = cell.iso === TODAY_ISO;
+              const isToday = cell.iso === todayIso;
               const isSelected = cell.iso === selectedIsoDate;
               const hasStrong = dayEvents.some((e) => e.eventType === 'strong');
               const hasNiche = dayEvents.some((e) => e.eventType === 'niche');
@@ -409,7 +425,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   aria-hidden="true"
                 />
                 <span className="font-body text-body-md text-on-surface-variant">
-                  Dia atual ({TODAY_ISO.split('-').reverse().join('/')})
+                  Dia atual ({todayIso.split('-').reverse().join('/')})
                 </span>
               </div>
             </div>
