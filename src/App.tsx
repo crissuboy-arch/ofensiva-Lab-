@@ -1667,6 +1667,8 @@ export default function App() {
         region={region}
         onClose={() => setQuickModalMode(null)}
         onAddOffer={handleAddOffer}
+        onAddHistoryEntry={(entry) => setMiningHistory((prev) => [entry, ...prev])}
+        onOpenMining={() => setActiveSection('mining')}
       />
 
       {/* Non-intrusive Feedback Toast */}
