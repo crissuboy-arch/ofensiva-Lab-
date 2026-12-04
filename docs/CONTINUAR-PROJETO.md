@@ -84,11 +84,16 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - opcionais: `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M`.
   - As funções Vercel também leem `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` (ou as variantes `VITE_`) para validar o token da sessão.
 - Antivírus Avast com intercepção HTTPS nesta máquina: os scripts Node precisam de `--use-system-ca` (o `npm run dev` já o usa).
-- **Vercel:** ainda **não existe** um projeto Vercel ligado a este repositório. Para publicar:
-  1. criar ou importar o projeto (framework Vite, build `npm run build`, saída `dist`);
-  2. definir as variáveis acima nas definições do projeto;
-  3. publicar uma Preview a partir da branch de trabalho.
-  - Isto precisa de autorização do dono.
+- **Vercel:** projeto `ofensiva-lab-radar` (equipa `crissuboy-9102s-projects`), criado a 4/12/2026.
+  - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
+  - Protegido com login Vercel.
+  - **Ainda não há produção nem domínio.**
+  - Preview atual (branch `m6-inteligencia-ia`, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
+  - Publicada com a Vercel CLI (`vercel deploy` sem `--prod`) a partir de uma cópia limpa do commit (`git archive`), para não enviar ficheiros `.env`.
+  - Atenção: um deploy pela API sem alvo saiu como produção. Foi cancelado antes de ficar pronto. Usar sempre a CLI sem `--prod` para Previews.
+  - **Variáveis ainda por definir na Vercel**, a colar pelo dono: as do Supabase (`VITE_…`) e as do servidor (`OPENAI_…`, `APIFY_API_TOKEN`). Sem elas, a Preview abre em modo de exemplo e a leitura real responde "Inicie sessão".
+  - Depois de as definir, publicar uma nova Preview.
+  - As funções em `api/` correm em Node ESM: as importações relativas no código do servidor têm de terminar em `.js`.
 
 ## 7. Comandos
 ```
