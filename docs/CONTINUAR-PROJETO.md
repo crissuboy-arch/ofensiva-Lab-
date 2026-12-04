@@ -52,14 +52,14 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 | M6 Inteligência com IA (relatório em 3 partes, versões, custos) | concluída e aprovada, integrada na `main` **local** | `m6-inteligencia-ia` (`018d896`) |
 | Atalho "Analisar URL Concorrente" com leitura real | feito, **não aprovado** (sem teste no browser) | `etapa-7-atalho-url-real` (`be45219`) |
 | Plano mestre (diagnóstico e backlog M5–M13) | documento | `plano-mestre-radar` → `docs/plano-mestre-radar.md` |
-| M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída, **à espera de aprovação** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
+| M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída e aprovada, integrada na `main` **local** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
 | M8 Clonador de páginas | por fazer | — |
 | M9 Fábrica de criativos | por fazer (interface local) | — |
 | M10 eBooks e entregáveis | por fazer (interface local) | — |
 | M11 Checkout, M12 Publicação/analytics, M13 Planos e quotas | por fazer | — |
 
 **Git:**
-- A `main` **local** está em `018d896` (etapas 1–6 + M5 + M6). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
+- A `main` **local** inclui as etapas 1–6, M5, M6 e M7 (o mesmo commit que a branch `m7-construtor-ofertas`). A `origin/main` continua em `fbd2522` (commit inicial): a integração na `main` nunca foi enviada para o GitHub.
 - As branches de trabalho e de segurança foram enviadas para o GitHub sem force push:
   - `seguranca-main-antes-integracao` (`fbd2522`) e `recuperacao-antes-publicacao-20261204` são pontos de recuperação.
   - A `main` remota não foi alterada.
@@ -112,11 +112,10 @@ npm run check:remote   # verificações no Supabase real (precisam de .env.local
 1. `git fetch && git checkout m7-construtor-ofertas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
 2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md` e `docs/m7-construtor-ofertas.md`.
 3. Pedir ao dono:
-   - a aprovação da M7;
+   - a aprovação do plano da M8;
    - a decisão sobre o atalho `be45219`;
    - as variáveis da Vercel (coladas por ele) e o URL de redirecionamento da Preview no Supabase.
 4. Só depois de aprovada:
-   - integrar a M7 na `main` **local** por fast-forward;
    - criar uma branch nova para a etapa seguinte (M8, Clonador de páginas, ver o plano mestre).
 5. Protocolo de cada etapa:
    1. diagnóstico e plano curto;
