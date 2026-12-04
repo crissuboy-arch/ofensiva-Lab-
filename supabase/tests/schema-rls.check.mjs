@@ -1,6 +1,6 @@
 // Valida a migração num Postgres em memória (PGlite) com stubs mínimos de Supabase.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const migrationPath = process.argv[2] ?? new URL('../migrations/20261203120000_radar_initial_schema.sql', import.meta.url);
 const db = new PGlite();
@@ -25,6 +25,19 @@ await db.exec(`
 
 await db.exec(readFileSync(migrationPath, 'utf8'));
 ok('migração aplicada sem erros');
+
+// Migrações seguintes (aditivas), por ordem de nome.
+if (!process.argv[2]) {
+  const dir = new URL('../migrations/', import.meta.url);
+  const later = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().slice(1);
+  for (const file of later) {
+    await db.exec(readFileSync(new URL(file, dir), 'utf8'));
+    ok(`migração ${file} aplicada sem erros`);
+  }
+  // Aplicar de novo não pode falhar (idempotente).
+  for (const file of later) await db.exec(readFileSync(new URL(file, dir), 'utf8'));
+  ok('migrações aditivas são idempotentes');
+}
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
