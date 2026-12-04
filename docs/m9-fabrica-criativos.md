@@ -192,3 +192,6 @@ O desempenho aparece sempre como **"Por testar"** ou **"sem dados reais"**. Não
   - cartões de alerta e tabelas;
   - fotos realistas.
 - A M9.1 já usa a paleta e a estrutura editorial. As fotos dependem da M9.2. Os eBooks completos ficam para a M10.
+
+## Preview
+- https://ofensiva-lab-radar-6q3uetz8r-crissuboy-9102s-projects.vercel.app (commit `b5a9401`, branch `m9-fabrica-criativos`). Sem sessão, `/api/creatives/angles` responde 401.

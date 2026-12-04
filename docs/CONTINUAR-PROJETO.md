@@ -95,7 +95,7 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m9-fabrica-criativos`): PREVIEW_M9
+  - Preview atual (branch `m9-fabrica-criativos`): https://ofensiva-lab-radar-6q3uetz8r-crissuboy-9102s-projects.vercel.app (commit `b5a9401`; `/api/creatives/angles` e `/api/mining/analyze-url` respondem 401 sem sessão)
   - Preview da M8 (branch `m8-clonador-paginas`): https://ofensiva-lab-radar-g2tw7n6iq-crissuboy-9102s-projects.vercel.app (commit `fb9236a`; `/api/pages/structure` e `/api/mining/analyze-url` respondem 401 sem sessão)
   - Preview da M7 (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
   - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
