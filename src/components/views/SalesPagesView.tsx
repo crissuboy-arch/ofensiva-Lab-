@@ -22,6 +22,8 @@ import {
 } from '../../utils/salesPageEngine';
 import { NewSalesPageModal } from '../modals/NewSalesPageModal';
 import { SalesPagePreviewRenderer } from '../sales-pages/SalesPagePreviewRenderer';
+import { PageClonerPanel, type ClonerProject } from '../sales-pages/PageClonerPanel';
+import { checkPage, renderOrderedPageHtml } from '../../lib/pages/blueprint';
 
 interface SalesPagesViewProps {
   products: ProductHubRecord[];
@@ -39,6 +41,11 @@ interface SalesPagesViewProps {
   onGenerateCreativesFromPage: (page: SalesPageRecord) => void;
   onNavigateModule: (section: NavSectionId) => void;
   onUpdateProductFromPage?: (page: SalesPageRecord) => void;
+  /** M8: clonador de estrutura e duplicação. */
+  clonerProjects?: ClonerProject[];
+  clonerRequest?: { url?: string; projectId?: string; nonce: number } | null;
+  onCreatePageFromStructure?: (page: SalesPageRecord) => void;
+  onDuplicatePage?: (page: SalesPageRecord) => void;
 }
 
 type PageStatusTab = 'Todas' | 'Rascunhos' | 'Em edição' | 'Publicadas' | 'Arquivadas';
@@ -73,11 +80,22 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
   onGenerateCreativesFromPage,
   onNavigateModule,
   onUpdateProductFromPage,
+  clonerProjects = [],
+  clonerRequest = null,
+  onCreatePageFromStructure,
+  onDuplicatePage,
 }) => {
+  const [clonerOpen, setClonerOpen] = useState<{ url?: string; projectId?: string; nonce: number } | null>(clonerRequest);
+  const [lastClonerNonce, setLastClonerNonce] = useState(clonerRequest?.nonce ?? 0);
+  if (clonerRequest && clonerRequest.nonce !== lastClonerNonce) {
+    setLastClonerNonce(clonerRequest.nonce);
+    setClonerOpen(clonerRequest);
+  }
+  const [showChecks, setShowChecks] = useState(false);
   const [statusFilter, setStatusFilter] = useState<PageStatusTab>('Todas');
   const [searchQuery, setSearchQuery] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
-  const [viewportMode, setViewportMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewportMode, setViewportMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [editorTab, setEditorTab] = useState<EditorTab>('content');
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -192,6 +210,7 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
               ...b,
               ...patch,
               manuallyEdited: markManual ? true : b.manuallyEdited,
+              needsWriting: markManual ? false : b.needsWriting,
             }
           : b
       ),
@@ -265,6 +284,18 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
     commitPageUpdate(
       (prev) => ({
         ...prev,
+        // M8: o estado atual fica guardado antes de voltar atrás (rollback sem perdas)
+        versions: [
+          {
+            id: `ver-${Date.now()}`,
+            label: `Antes de restaurar "${snap.label}"`,
+            savedAt: new Date().toISOString(),
+            blocks: JSON.parse(JSON.stringify(prev.blocks)),
+            style: { ...prev.style },
+            commercialConfig: { ...prev.commercialConfig },
+          },
+          ...prev.versions,
+        ],
         blocks: JSON.parse(JSON.stringify(snap.blocks)),
         style: { ...snap.style },
         commercialConfig: { ...snap.commercialConfig },
@@ -273,9 +304,17 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
     );
   };
 
-  const handleExportHtml = () => {
+  const handleExportHtml = (force = false) => {
     if (!activePage) return;
-    const html = generateStandaloneSalesPageHtml(activePage);
+    // M8: verificação de SEO/acessibilidade antes de exportar
+    if (!force && checkPage(activePage).some((i) => i.level === 'error')) {
+      setShowChecks(true);
+      return;
+    }
+    const html =
+      activePage.sourceMode === 'from-structure'
+        ? renderOrderedPageHtml(activePage, activePage.commercialConfig.currencyCode === 'BRL' ? 'pt-BR' : 'pt')
+        : generateStandaloneSalesPageHtml(activePage);
     setExportHtmlPreview(html);
     try {
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -401,7 +440,31 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
           >
             + Criar nova página
           </button>
+          {onCreatePageFromStructure && (
+            <button
+              type="button"
+              onClick={() => setClonerOpen((c) => (c ? null : { nonce: Date.now() }))}
+              aria-expanded={clonerOpen !== null}
+              className="px-5 py-2.5 rounded bg-surface-container-high border border-primary/60 text-on-surface hover:border-primary font-label text-label-lg whitespace-nowrap shrink-0 self-start md:self-auto"
+            >
+              Clonador de estrutura
+            </button>
+          )}
         </section>
+
+        {clonerOpen && onCreatePageFromStructure && (
+          <PageClonerPanel
+            key={clonerOpen.nonce}
+            projects={clonerProjects}
+            initialUrl={clonerOpen.url}
+            initialProjectId={clonerOpen.projectId}
+            onClose={() => setClonerOpen(null)}
+            onCreate={(page) => {
+              setClonerOpen(null);
+              onCreatePageFromStructure(page);
+            }}
+          />
+        )}
 
         {renderPipelineTracker(linkedProduct)}
 
@@ -664,6 +727,35 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
                 Telemóvel
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => setViewportMode('tablet')}
+              aria-pressed={viewportMode === 'tablet'}
+              className={`px-3 py-1.5 rounded border border-outline-variant font-label text-label-sm ${
+                viewportMode === 'tablet' ? 'bg-surface-container-high text-on-surface' : 'text-on-surface-variant'
+              }`}
+            >
+              Tablet
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={showChecks}
+              onClick={() => setShowChecks((v) => !v)}
+              className="px-3.5 py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg hover:border-outline"
+            >
+              Verificação ({checkPage(activePage).length})
+            </button>
+
+            {onDuplicatePage && (
+              <button
+                type="button"
+                onClick={() => onDuplicatePage(activePage)}
+                className="px-3.5 py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg hover:border-outline"
+              >
+                Duplicar página
+              </button>
+            )}
 
             <button
               type="button"
@@ -675,7 +767,7 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
 
             <button
               type="button"
-              onClick={handleExportHtml}
+              onClick={() => handleExportHtml()}
               className="px-3.5 py-2 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-lg hover:border-outline"
             >
               Exportar HTML/CSS
@@ -707,6 +799,41 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
           </div>
         )}
       </section>
+
+      {showChecks && (
+        <section className="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-2" aria-labelledby="checks-title">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="checks-title" className="font-title text-title-md text-on-surface">Verificação antes de exportar (SEO e acessibilidade)</h2>
+            <button
+              type="button"
+              onClick={() => handleExportHtml(true)}
+              className="px-3 py-1.5 rounded bg-surface-container-high border border-outline-variant text-on-surface font-label text-label-sm hover:border-outline"
+            >
+              Exportar mesmo assim
+            </button>
+          </div>
+          {checkPage(activePage).length === 0 ? (
+            <p className="font-body text-body-md text-positive">Sem problemas encontrados.</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {checkPage(activePage).map((i, n) => (
+                <li key={n} className="flex items-start gap-2 font-body text-body-md text-on-surface">
+                  <span className={`font-mono text-mono-sm px-1.5 rounded border ${i.level === 'error' ? 'border-error text-error' : 'border-outline-variant text-on-surface-variant'}`}>
+                    {i.level === 'error' ? 'corrigir' : 'aviso'}
+                  </span>
+                  {i.blockId ? (
+                    <button type="button" className="text-left underline decoration-dotted" onClick={() => { setSelectedBlockId(i.blockId!); setEditorTab('content'); }}>
+                      {i.text}
+                    </button>
+                  ) : (
+                    <span>{i.text}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {renderPipelineTracker(linkedProduct)}
 
@@ -908,6 +1035,21 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
                           onChange={(e) =>
                             updateBlock(activeBlock.id, { ctaLabel: e.target.value })
                           }
+                          className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                        />
+                      </label>
+                    )}
+
+                    {(activeBlock.ctaLabel !== undefined || ['primary-cta', 'offer-price', 'final-cta'].includes(activeBlock.type)) && (
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          Link do botão (vazio = checkout do painel comercial)
+                        </span>
+                        <input
+                          type="url"
+                          value={activeBlock.ctaUrl ?? ''}
+                          placeholder="https://… ou #oferta"
+                          onChange={(e) => updateBlock(activeBlock.id, { ctaUrl: e.target.value })}
                           className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none"
                         />
                       </label>
@@ -1133,6 +1275,25 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
                     >
                       <option value="Commissioner">Commissioner</option>
                       <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Espaçamento entre blocos
+                    </span>
+                    <select
+                      value={activePage.style.spacing ?? 'normal'}
+                      onChange={(e) =>
+                        commitPageUpdate((prev) => ({
+                          ...prev,
+                          style: { ...prev.style, spacing: e.target.value as 'compact' | 'normal' | 'airy' },
+                        }))
+                      }
+                      className="rounded bg-surface-container-low border border-outline-variant px-2.5 py-2 text-body-md text-on-surface"
+                    >
+                      <option value="compact">Compacto</option>
+                      <option value="normal">Normal</option>
+                      <option value="airy">Arejado</option>
                     </select>
                   </label>
                 </div>
@@ -1887,7 +2048,7 @@ export const SalesPagesView: React.FC<SalesPagesViewProps> = ({
           <div className="flex items-center justify-between text-mono-sm font-mono text-on-surface-variant">
             <span>Clique em qualquer bloco abaixo para o editar diretamente</span>
             <span>
-              {viewportMode === 'mobile' ? '390px · Telemóvel' : 'Desktop Responsivo'}
+              {viewportMode === 'mobile' ? '390px · Telemóvel' : viewportMode === 'tablet' ? '768px · Tablet' : 'Desktop Responsivo'}
             </span>
           </div>
 

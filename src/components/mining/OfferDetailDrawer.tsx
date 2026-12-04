@@ -21,6 +21,8 @@ export interface OfferDetailDrawerProps {
   onGenerateConception: (offer: WatchedOffer) => void;
   onCreateProduct: (offer: WatchedOffer) => void;
   onCreateProject?: (offer: WatchedOffer) => void;
+  /** M8: abre o clonador de estrutura com o URL desta oferta. */
+  onOpenCloner?: (offer: WatchedOffer) => void;
   onUpdateOffer: (offerId: string, patch: OfferUserPatch) => void;
 }
 
@@ -36,6 +38,7 @@ export function OfferDetailDrawer({
   onGenerateConception,
   onCreateProduct,
   onCreateProject,
+  onOpenCloner,
   onUpdateOffer,
 }: OfferDetailDrawerProps) {
   const [notes, setNotes] = useState(offer.notes ?? '');
@@ -297,12 +300,13 @@ export function OfferDetailDrawer({
             </button>
             <button
               type="button"
-              disabled
-              title="Disponível quando o clonador de páginas (M8) estiver pronto"
-              className="w-full py-2.5 px-4 rounded border border-dashed border-outline-variant text-on-surface-variant font-label text-label-lg inline-flex items-center justify-center gap-2 cursor-not-allowed"
+              disabled={!onOpenCloner || !canAnalyze(offer)}
+              onClick={() => onOpenCloner?.(offer)}
+              title={canAnalyze(offer) ? 'Lê só a arquitetura da página (sem copiar textos nem imagens)' : 'Exemplo fictício: não tem página real'}
+              className="w-full py-2.5 px-4 rounded bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
-              Abrir no clonador (em breve)
+              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">account_tree</span>
+              Abrir no clonador (estrutura)
             </button>
           </div>
         </div>

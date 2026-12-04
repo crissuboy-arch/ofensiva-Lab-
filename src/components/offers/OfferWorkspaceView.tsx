@@ -72,9 +72,13 @@ export interface OfferWorkspaceViewProps {
   onBack: () => void;
   onDuplicate: (offerId: string, ws: OfferWorkspace) => void;
   onNavigate: (section: NavSectionId) => void;
+  /** M8: páginas de vendas ligadas a este projeto e criação pelo clonador. */
+  linkedPages?: { id: string; title: string; status: string }[];
+  onOpenSalesPage?: (pageId: string) => void;
+  onCreateSalesPage?: () => void;
 }
 
-export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, minedOffers, onSave, onBack, onDuplicate, onNavigate }) => {
+export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, minedOffers, onSave, onBack, onDuplicate, onNavigate, linkedPages = [], onOpenSalesPage, onCreateSalesPage }) => {
   const [ws, setWs] = useState<OfferWorkspace>(offer.workspace);
   const [status, setStatus] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [savedAt, setSavedAt] = useState<string>(offer.workspace.updatedAt);
@@ -320,9 +324,17 @@ export const OfferWorkspaceView: React.FC<OfferWorkspaceViewProps> = ({ offer, m
           currentIds={ws.sourceOfferIds}
         />
       )}
-      {(['sales-page', 'creatives', 'deliverables'] as WorkspaceStepId[]).includes(ws.activeStep) && (
-        <ModuleStep step={ws.activeStep} onOpen={(s) => { flush(); onNavigate(s); }} />
+      {ws.activeStep === 'sales-page' && onCreateSalesPage && onOpenSalesPage && (
+        <SalesPageStep
+          pages={linkedPages}
+          onOpen={(id) => { flush(); onOpenSalesPage(id); }}
+          onCreate={() => { flush(); onCreateSalesPage(); }}
+          onAll={() => { flush(); onNavigate('sales-pages'); }}
+        />
       )}
+      {(['creatives', 'deliverables'] as WorkspaceStepId[]).includes(ws.activeStep) || (ws.activeStep === 'sales-page' && !onCreateSalesPage) ? (
+        <ModuleStep step={ws.activeStep} onOpen={(s) => { flush(); onNavigate(s); }} />
+      ) : null}
       {(ws.activeStep === 'checkout' || ws.activeStep === 'metrics') && <ComingSoon step={ws.activeStep} />}
     </div>
   );
@@ -672,10 +684,43 @@ function CompetitionStep({
 }
 
 const MODULES: Record<'sales-page' | 'creatives' | 'deliverables', { section: NavSectionId; title: string; text: string; icon: string }> = {
-  'sales-page': { section: 'sales-pages', title: 'Página de vendas', text: 'Crie ou edite a página no módulo Páginas de vendas. A ligação automática ao briefing chega na M8.', icon: 'web' },
+  'sales-page': { section: 'sales-pages', title: 'Página de vendas', text: 'Crie ou edite a página no módulo Páginas de vendas.', icon: 'web' },
   creatives: { section: 'creatives', title: 'Criativos', text: 'Abra o Estúdio de criativos para criar os anúncios desta oferta.', icon: 'palette' },
   deliverables: { section: 'deliverables', title: 'Entregáveis', text: 'Abra o módulo Entregáveis para produzir o kit descrito no briefing.', icon: 'inventory_2' },
 };
+
+function SalesPageStep({ pages, onOpen, onCreate, onAll }: { pages: { id: string; title: string; status: string }[]; onOpen: (id: string) => void; onCreate: () => void; onAll: () => void }) {
+  return (
+    <section className={`${box} flex flex-col gap-gutter-md`}>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+        <div>
+          <h2 className="font-headline text-title-md text-on-surface">Página de vendas</h2>
+          <p className="font-body text-body-md text-on-surface-variant">
+            Crie a página com o clonador: escolha a arquitetura de uma página de referência e o texto vem deste briefing. O que faltar fica "Por escrever".
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <button type="button" className={btnPrimary} onClick={onCreate}>
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">add</span>Criar com o clonador
+          </button>
+          <button type="button" className={btn} onClick={onAll}>Todas as páginas</button>
+        </div>
+      </div>
+      {pages.length === 0 ? (
+        <p className="font-body text-body-md text-on-surface-variant">Ainda não há páginas ligadas a este projeto.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {pages.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded border border-outline-variant">
+              <span className="font-body text-body-md text-on-surface">{p.title} <span className="text-on-surface-variant">· {p.status}</span></span>
+              <button type="button" className={btn} onClick={() => onOpen(p.id)}>Abrir no editor</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function ModuleStep({ step, onOpen }: { step: WorkspaceStepId; onOpen: (s: NavSectionId) => void }) {
   const m = MODULES[step as keyof typeof MODULES];

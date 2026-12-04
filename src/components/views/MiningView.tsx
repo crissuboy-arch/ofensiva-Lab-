@@ -79,6 +79,7 @@ interface MiningViewProps {
   onCreateProductFromOffer: (offer: WatchedOffer) => void;
   /** M7: cria um projeto de oferta a partir desta oferta minerada. */
   onCreateOfferProject?: (offer: WatchedOffer) => void;
+  onOpenCloner?: (offer: WatchedOffer) => void;
   onBackToOverview: () => void;
 }
 
@@ -94,6 +95,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
   onGenerateConception,
   onCreateProductFromOffer,
   onCreateOfferProject,
+  onOpenCloner,
   onBackToOverview,
 }) => {
   /** Oferta aberta no painel de detalhes (null = fechado). */
@@ -907,6 +909,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
           onGenerateConception={onGenerateConception}
           onCreateProduct={onCreateProductFromOffer}
           onCreateProject={onCreateOfferProject}
+          onOpenCloner={onOpenCloner}
           onUpdateOffer={onUpdateOffer}
         />
       )}

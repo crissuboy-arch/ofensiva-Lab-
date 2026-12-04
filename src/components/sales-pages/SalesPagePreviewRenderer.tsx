@@ -8,7 +8,7 @@ import { formatProductPrice } from '../../utils/salesPageEngine';
 
 interface SalesPagePreviewRendererProps {
   page: SalesPageRecord;
-  viewportMode: 'desktop' | 'mobile';
+  viewportMode: 'desktop' | 'tablet' | 'mobile';
   selectedBlockId?: string | null;
   onSelectBlock?: (blockId: string) => void;
   onRequestUploadForBlock?: (blockId: string) => void;
@@ -56,6 +56,9 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
       : null;
 
   const hasCheckout = page.commercialConfig.checkoutUrl.trim().length > 0;
+  // M8: um bloco pode ter o seu próprio link; senão usa o checkout.
+  const linkOf = (b: SalesPageBlock) => b.ctaUrl?.trim() || (hasCheckout ? page.commercialConfig.checkoutUrl : '');
+  const blockGap = page.style.spacing === 'compact' ? 'gap-3' : page.style.spacing === 'airy' ? 'gap-10' : 'gap-5';
   const visibleOrderBumps = page.orderBumps.filter((ob) =>
     page.commercialConfig.associatedOrderBumpIds.includes(ob.id)
   );
@@ -266,11 +269,11 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
             className={`${wrapClass} px-4 py-4 text-center flex flex-col items-center gap-2`}
           >
             <a
-              href={hasCheckout ? page.commercialConfig.checkoutUrl : '#oferta'}
-              target={hasCheckout ? '_blank' : undefined}
-              rel={hasCheckout ? 'noopener noreferrer' : undefined}
+              href={linkOf(block) || '#oferta'}
+              target={linkOf(block) ? '_blank' : undefined}
+              rel={linkOf(block) ? 'noopener noreferrer' : undefined}
               onClick={(e) => {
-                if (!hasCheckout) {
+                if (!linkOf(block)) {
                   e.preventDefault();
                 }
                 onSelectBlock?.(block.id);
@@ -283,7 +286,7 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
             {block.subheading && (
               <p className="text-xs opacity-70">{block.subheading}</p>
             )}
-            {!hasCheckout && (
+            {!linkOf(block) && (
               <p className="text-[11px] font-semibold text-[#C24136]">
                 Aviso: adicione um URL de checkout real no painel comercial antes de publicar.
               </p>
@@ -737,11 +740,11 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
             )}
             <div className="mt-5">
               <a
-                href={hasCheckout ? page.commercialConfig.checkoutUrl : '#oferta'}
-                target={hasCheckout ? '_blank' : undefined}
-                rel={hasCheckout ? 'noopener noreferrer' : undefined}
+                href={linkOf(block) || '#oferta'}
+                target={linkOf(block) ? '_blank' : undefined}
+                rel={linkOf(block) ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {
-                  if (!hasCheckout) e.preventDefault();
+                  if (!linkOf(block)) e.preventDefault();
                   onSelectBlock?.(block.id);
                 }}
                 className="inline-flex items-center justify-center px-8 py-3.5 rounded-full font-bold text-sm md:text-base text-white"
@@ -841,11 +844,11 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
             )}
             <div className="mt-4">
               <a
-                href={hasCheckout ? page.commercialConfig.checkoutUrl : '#oferta'}
-                target={hasCheckout ? '_blank' : undefined}
-                rel={hasCheckout ? 'noopener noreferrer' : undefined}
+                href={linkOf(block) || '#oferta'}
+                target={linkOf(block) ? '_blank' : undefined}
+                rel={linkOf(block) ? 'noopener noreferrer' : undefined}
                 onClick={(e) => {
-                  if (!hasCheckout) e.preventDefault();
+                  if (!linkOf(block)) e.preventDefault();
                   onSelectBlock?.(block.id);
                 }}
                 className="inline-flex items-center justify-center px-8 py-3.5 rounded-full font-bold text-sm md:text-base text-white"
@@ -854,6 +857,45 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
                 {block.ctaLabel || page.commercialConfig.primaryCtaText}
               </a>
             </div>
+          </section>
+        );
+
+      case 'mechanism':
+        return (
+          <section
+            key={block.id}
+            onClick={selectHandler}
+            className={`${wrapClass} p-6 rounded-2xl text-center`}
+            style={{ backgroundColor: highlight }}
+          >
+            {block.eyebrow && (
+              <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accent }}>
+                {block.eyebrow}
+              </span>
+            )}
+            <h2 style={headingFontStyle} className="text-xl md:text-2xl font-bold mt-1">
+              {block.heading}
+            </h2>
+            {block.body && <p className="text-sm md:text-base opacity-85 mt-3 leading-relaxed max-w-xl mx-auto">{block.body}</p>}
+          </section>
+        );
+
+      case 'how-it-works':
+        return (
+          <section key={block.id} onClick={selectHandler} className={`${wrapClass} py-3`}>
+            <h2 style={headingFontStyle} className="text-xl md:text-2xl font-bold text-center mb-4">
+              {block.heading}
+            </h2>
+            <ol className={`grid gap-3 ${isMobile ? 'grid-cols-1' : 'grid-cols-3'}`}>
+              {(block.items || []).map((item, idx) => (
+                <li key={idx} className="rounded-2xl p-4 bg-white border flex flex-col gap-2" style={{ borderColor: 'rgba(21,23,28,0.09)' }}>
+                  <span className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white" style={{ backgroundColor: accent }}>
+                    {idx + 1}
+                  </span>
+                  <p className="text-sm font-medium leading-snug">{item}</p>
+                </li>
+              ))}
+            </ol>
           </section>
         );
 
@@ -887,7 +929,7 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
     <div
       style={{ ...bodyFontStyle, backgroundColor: canvas, color: ink }}
       className={`rounded-xl border border-black/15 overflow-hidden shadow-inner transition-all mx-auto ${
-        isMobile ? 'max-w-[390px]' : 'w-full'
+        isMobile ? 'max-w-[390px]' : viewportMode === 'tablet' ? 'max-w-[768px]' : 'w-full'
       }`}
     >
       {/* Clean landing preview top bar */}
@@ -897,12 +939,23 @@ export const SalesPagePreviewRenderer: React.FC<SalesPagePreviewRendererProps> =
       >
         <span className="font-semibold truncate">{page.pageTitle}</span>
         <span className="opacity-65 shrink-0">
-          {isMobile ? 'Preview Telemóvel' : 'Preview Desktop'}
+          {isMobile ? 'Preview Telemóvel' : viewportMode === 'tablet' ? 'Preview Tablet' : 'Preview Desktop'}
         </span>
       </div>
 
-      <div className="p-4 md:p-6 flex flex-col gap-5">
-        {page.blocks.map(renderBlock)}
+      <div className={`p-4 md:p-6 flex flex-col ${blockGap}`}>
+        {page.blocks.map((b) => {
+          const el = renderBlock(b);
+          if (!el || !b.needsWriting || !onSelectBlock) return el;
+          return (
+            <div key={b.id} className="relative">
+              {el}
+              <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-[#FFF4D6] text-[#7A5200] border border-[#E8C56A] pointer-events-none">
+                Por escrever
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -661,6 +661,8 @@ export interface ProductVisualIdentity {
   textColor: string;
   headingFont: 'Archivo' | 'Fraunces' | 'Plus Jakarta Sans';
   bodyFont: 'Commissioner' | 'Plus Jakarta Sans';
+  /** M8: espaçamento entre blocos. */
+  spacing?: 'compact' | 'normal' | 'airy';
 }
 
 export interface ProductHubRecord {
@@ -732,7 +734,10 @@ export type SalesPageSectionId =
   | 'guarantee'
   | 'faq'
   | 'final-cta'
-  | 'custom-block';
+  | 'custom-block'
+  // M8
+  | 'mechanism'
+  | 'how-it-works';
 
 export interface SalesPageBlock {
   id: string;
@@ -749,6 +754,10 @@ export interface SalesPageBlock {
   imageAlt?: string;
   customNote?: string;
   manuallyEdited?: boolean;
+  /** M8: link próprio do botão deste bloco (senão usa o checkout). */
+  ctaUrl?: string;
+  /** M8: bloco criado pelo clonador ainda sem texto do utilizador. */
+  needsWriting?: boolean;
 }
 
 export interface SalesPageCommercialConfig {
@@ -780,7 +789,13 @@ export interface SalesPageRecord {
   slug: string;
   templateId: SalesPageTemplateId;
   status: SalesPageStatus;
-  sourceMode: 'from-product' | 'manual' | 'from-template' | 'imported-html';
+  sourceMode: 'from-product' | 'manual' | 'from-template' | 'imported-html' | 'from-structure';
+  /** M8: arquitetura de referência (sem textos da origem) e ligação ao projeto de oferta. */
+  structure?: {
+    map: import('../lib/pages/structure').PageStructureMap;
+    screenshotDataUrl?: string;
+  };
+  linkedOfferId?: string;
   importedHtml?: string;
   importedFileName?: string;
   blocks: SalesPageBlock[];

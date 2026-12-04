@@ -22,6 +22,8 @@ Documento de passagem de testemunho (4 de dezembro de 2026). Lê-o todo antes de
 ## 3. Estrutura
 ```
 api/mining/            funções Vercel: analyze-url.ts, search-ads.ts
+api/pages/             função Vercel: structure.ts (M8, leitura de estrutura)
+server/pages/          structureHandler (M8: sessão, limite, anti-SSRF)
 server/mining/         lógica do servidor: safeFetch (anti-SSRF), extractPage, aiAnalyze, adSearch, handlers, nodeAdapter
 src/App.tsx            estado global, persistência, navegação entre secções
 src/components/
@@ -35,7 +37,7 @@ src/lib/
 src/types/radar.ts     tipos principais (WatchedOffer, OfferIntel, …)
 supabase/migrations/   3 migrações (esquema inicial, list_position, mining)
 supabase/tests/        verificações de SQL/RLS e verificações remotas
-tests/                 testes unitários (92) e fixtures
+tests/                 testes unitários (112) e fixtures
 docs/                  documentação de cada etapa (ler antes de mexer na área)
 ```
 
@@ -53,7 +55,7 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 | Atalho "Analisar URL Concorrente" com leitura real | feito, **não aprovado** (sem teste no browser) | `etapa-7-atalho-url-real` (`be45219`) |
 | Plano mestre (diagnóstico e backlog M5–M13) | documento | `plano-mestre-radar` → `docs/plano-mestre-radar.md` |
 | M7 Construtor de ofertas (projeto de oferta: briefing, cartões, calculadora, gravação automática, versões, etapas) | concluída e aprovada, integrada na `main` **local** | `m7-construtor-ofertas` → `docs/m7-construtor-ofertas.md` |
-| M8 Clonador de páginas | por fazer | — |
+| M8 Clonador de páginas (estrutura → página própria, mapa editável, verificação, tablet, duplicar) | concluída, **à espera de aprovação** (não integrada na `main`) | `m8-clonador-paginas` → `docs/m8-clonador-paginas.md` |
 | M9 Fábrica de criativos | por fazer (interface local) | — |
 | M10 eBooks e entregáveis | por fazer (interface local) | — |
 | M11 Checkout, M12 Publicação/analytics, M13 Planos e quotas | por fazer | — |
@@ -63,7 +65,8 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 - As branches de trabalho e de segurança foram enviadas para o GitHub sem force push:
   - `seguranca-main-antes-integracao` (`fbd2522`) e `recuperacao-antes-publicacao-20261204` são pontos de recuperação.
   - A `main` remota não foi alterada.
-- Para continuar, partir da branch **`m7-construtor-ofertas`**, que contém tudo o que está aprovado e a M7.
+- A branch `m8-clonador-paginas` parte da `main` local (`90a622f`) e contém a M8, ainda por aprovar.
+- Para continuar, partir da branch **`m8-clonador-paginas`** (tudo o que está aprovado + M8). Se a M8 não for aprovada, partir da `m7-construtor-ofertas`.
 
 ## 5. Supabase e Apify
 - **Supabase:**
@@ -88,7 +91,8 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
+  - Preview atual (branch `m8-clonador-paginas`): (a publicar depois deste commit)
+  - Preview da M7 (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
   - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
   - O projeto está ligado ao GitHub: cada push de uma branch cria também uma Preview automática (nunca produção).
   - Publicada com a Vercel CLI (`vercel deploy` sem `--prod`) a partir de uma cópia limpa do commit (`git archive`), para não enviar ficheiros `.env`.
@@ -102,21 +106,21 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
 npm ci
 npm run dev            # http://localhost:3000
 npm run typecheck
-npm test               # 101 testes
+npm test               # 112 testes
 npm run build
 npm run test:sql       # verificações locais do SQL/RLS
 npm run check:remote   # verificações no Supabase real (precisam de .env.local)
 ```
 
 ## 8. Como continuar exatamente daqui
-1. `git fetch && git checkout m7-construtor-ofertas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
-2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md` e `docs/m7-construtor-ofertas.md`.
+1. `git fetch && git checkout m8-clonador-paginas`, depois `npm ci`, `npm run typecheck`, `npm test` e `npm run build`. Tudo deve passar.
+2. Ler `docs/plano-mestre-radar.md` (branch `plano-mestre-radar`), `docs/m6-inteligencia-ia.md`, `docs/m7-construtor-ofertas.md` e `docs/m8-clonador-paginas.md`.
 3. Pedir ao dono:
-   - a aprovação do plano da M8;
+   - a aprovação da M8 (e autorização para a integrar na `main` local);
    - a decisão sobre o atalho `be45219`;
    - as variáveis da Vercel (coladas por ele) e o URL de redirecionamento da Preview no Supabase.
 4. Só depois de aprovada:
-   - criar uma branch nova para a etapa seguinte (M8, Clonador de páginas, ver o plano mestre).
+   - criar uma branch nova para a etapa seguinte (M9, Fábrica de criativos, ver o plano mestre), com diagnóstico e plano curto antes de implementar.
 5. Protocolo de cada etapa:
    1. diagnóstico e plano curto;
    2. implementar só o aprovado;

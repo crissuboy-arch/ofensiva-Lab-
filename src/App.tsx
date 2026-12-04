@@ -3,6 +3,7 @@ import { applyCatalogMarks, catalogTouched, dedupeOffers, mergeOffer, type Offer
 import { conceptionBrief, intelOf } from './lib/mining/report';
 import { OfferBuilderModal } from './components/modals/OfferBuilderModal';
 import { OfferWorkspaceView } from './components/offers/OfferWorkspaceView';
+import { duplicatePage } from './lib/pages/blueprint';
 import {
   duplicateWorkspace,
   recordFieldsFromWorkspace,
@@ -257,6 +258,8 @@ export default function App() {
       : [];
   });
   const [selectedSalesPageId, setSelectedSalesPageId] = useState<string | null>(null);
+  // M8: pedido para abrir o clonador (vindo da Mineração ou do projeto de oferta)
+  const [clonerRequest, setClonerRequest] = useState<{ url?: string; projectId?: string; nonce: number } | null>(null);
 
   const [creativeBriefs, setCreativeBriefs] = useState<CreativeBriefFromPage[]>(() => {
     try {
@@ -1365,6 +1368,33 @@ export default function App() {
     showToast(`Página "${product.name}" montada automaticamente.`);
   };
 
+  // M8 — Clonador de estrutura
+  const handleCreatePageFromStructure = (page: SalesPageRecord) => {
+    setSalesPages((prev) => [page, ...prev]);
+    setSelectedSalesPageId(page.id);
+    setClonerRequest(null);
+    showToast(`Página "${page.pageTitle}" criada. Os blocos "Por escrever" estão assinalados.`);
+  };
+
+  const handleDuplicateSalesPage = (page: SalesPageRecord) => {
+    const copy = duplicatePage(page, new Date().toISOString());
+    setSalesPages((prev) => [copy, ...prev]);
+    setSelectedSalesPageId(copy.id);
+    showToast(`Página duplicada: "${copy.pageTitle}".`);
+  };
+
+  // O pedido de abrir o clonador só vale enquanto se está nas Páginas de vendas.
+  useEffect(() => {
+    if (activeSection !== 'sales-pages' && clonerRequest) setClonerRequest(null);
+  }, [activeSection, clonerRequest]);
+
+  const openCloner = (req: { url?: string; projectId?: string }) => {
+    setSelectedSalesPageId(null);
+    setClonerRequest({ ...req, nonce: Date.now() });
+    setActiveSection('sales-pages');
+    window.scrollTo({ top: 0 });
+  };
+
   const handleCreateManualPage = (title: string) => {
     const newPage = buildBlankSalesPage({ title, templateId: 'template-blank' });
     setSalesPages((prev) => [newPage, ...prev]);
@@ -1620,6 +1650,7 @@ export default function App() {
               onGenerateConception={handleCloneOfferToConception}
               onCreateProductFromOffer={handleCreateProductFromOffer}
               onCreateOfferProject={handleCreateProjectFromMined}
+              onOpenCloner={(o) => openCloner({ url: o.url })}
               onBackToOverview={() => setActiveSection('overview')}
             />
           )}
@@ -1663,6 +1694,14 @@ export default function App() {
               onBack={() => setWorkspaceOfferId(null)}
               onDuplicate={handleDuplicateWorkspace}
               onNavigate={setActiveSection}
+              linkedPages={salesPages
+                .filter((p) => p.linkedOfferId === workspaceOffer.id)
+                .map((p) => ({ id: p.id, title: p.pageTitle, status: p.status }))}
+              onOpenSalesPage={(id) => {
+                setSelectedSalesPageId(id);
+                setActiveSection('sales-pages');
+              }}
+              onCreateSalesPage={() => openCloner({ projectId: workspaceOffer.id })}
             />
           )}
 
@@ -1709,6 +1748,12 @@ export default function App() {
               onGenerateCreativesFromPage={handleGenerateCreativesFromPage}
               onNavigateModule={setActiveSection}
               onUpdateProductFromPage={handleUpdateProductFromPage}
+              clonerProjects={builtOffers
+                .filter((o) => o.workspace)
+                .map((o) => ({ id: o.id, name: o.name, workspace: o.workspace! }))}
+              clonerRequest={clonerRequest}
+              onCreatePageFromStructure={handleCreatePageFromStructure}
+              onDuplicatePage={handleDuplicateSalesPage}
             />
           )}
 

@@ -21,6 +21,15 @@ function devApi(mode: string, root: string): Plugin {
             res.end(JSON.stringify({code: 'internal', error: 'Erro interno.'}));
           });
       });
+      server.middlewares.use('/api/pages/structure', (req, res) => {
+        import('./server/mining/nodeAdapter')
+          .then(({servePageStructure}) => servePageStructure(req, res, env))
+          .catch((e) => {
+            console.error('[dev-api]', e);
+            res.statusCode = 500;
+            res.end(JSON.stringify({code: 'internal', error: 'Erro interno.'}));
+          });
+      });
       server.middlewares.use('/api/mining/search-ads', (req, res) => {
         import('./server/mining/nodeAdapter')
           .then(({serveSearchAds}) => serveSearchAds(req, res, env))
