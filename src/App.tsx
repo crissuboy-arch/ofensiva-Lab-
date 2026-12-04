@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { applyCatalogMarks, catalogTouched, dedupeOffers, mergeOffer } from './lib/mining/library';
 import { OfferBuilderModal } from './components/modals/OfferBuilderModal';
 import { OfferDetailModal } from './components/modals/OfferDetailModal';
 import { QuickActionModal } from './components/modals/QuickActionModal';
@@ -118,7 +119,9 @@ function persistList<T>(key: string, list: T[]) {
 }
 
 // Ofertas e histórico de exemplo: nunca são gravados, só os que o utilizador cria.
-const CATALOG_OFFER_IDS = new Set([...INITIAL_WATCHED_OFFERS, ...EXTRA_MINED_OFFERS].map((o) => o.id));
+const CATALOG_OFFERS = [...INITIAL_WATCHED_OFFERS, ...EXTRA_MINED_OFFERS];
+const CATALOG_OFFER_IDS = new Set(CATALOG_OFFERS.map((o) => o.id));
+const CATALOG_BY_ID = new Map(CATALOG_OFFERS.map((o) => [o.id, o]));
 const SAMPLE_HISTORY_IDS = new Set(INITIAL_MINING_HISTORY.map((h) => h.id));
 
 function safePersistJson<T>(key: string, value: T) {
@@ -169,15 +172,27 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Domain state
-  const [offers, setOffers] = useState<WatchedOffer[]>(() => [
-    // Ofertas mineradas pelo utilizador (guardadas), seguidas do catálogo de exemplos.
-    ...loadStoredList<WatchedOffer>(MINED_OFFERS_STORAGE_KEY).filter((o) => !CATALOG_OFFER_IDS.has(o.id)),
-    ...INITIAL_WATCHED_OFFERS,
-    ...EXTRA_MINED_OFFERS,
-  ]);
+  const [offers, setOffers] = useState<WatchedOffer[]>(() => {
+    const stored = loadStoredList<WatchedOffer>(MINED_OFFERS_STORAGE_KEY);
+    return [
+      // Ofertas mineradas pelo utilizador (guardadas, sem duplicados), seguidas do catálogo de exemplos
+      // com as marcas do utilizador (guardada, coleções, notas).
+      ...dedupeOffers(stored.filter((o) => !CATALOG_OFFER_IDS.has(o.id))),
+      ...applyCatalogMarks(CATALOG_OFFERS, stored.filter((o) => CATALOG_OFFER_IDS.has(o.id))),
+    ];
+  });
+  const offersRef = useRef(offers);
+  offersRef.current = offers;
 
   useEffect(() => {
-    persistList(MINED_OFFERS_STORAGE_KEY, offers.filter((o) => !CATALOG_OFFER_IDS.has(o.id)));
+    // Do catálogo só se guardam os exemplos em que o utilizador mexeu.
+    persistList(
+      MINED_OFFERS_STORAGE_KEY,
+      offers.filter((o) => {
+        const original = CATALOG_BY_ID.get(o.id);
+        return !original || catalogTouched(o, original);
+      })
+    );
   }, [offers]);
   const [projects, setProjects] = useState<ProductionProject[]>(INITIAL_PROJECTS);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(INITIAL_PROJECTS[0].id);
@@ -461,8 +476,15 @@ export default function App() {
     }
   };
 
-  const handleAddOffer = (newOffer: WatchedOffer) => {
-    setOffers((prev) => [newOffer, ...prev]);
+  /** Junta a oferta à biblioteca (atualiza em vez de duplicar o mesmo URL) e devolve o id final. */
+  const handleAddOffer = (newOffer: WatchedOffer): string => {
+    const { list, id, merged } = mergeOffer(offersRef.current, newOffer);
+    offersRef.current = list;
+    setOffers(list);
+    if (merged) {
+      showToast(`Oferta "${newOffer.title}" já estava na biblioteca: foi atualizada, sem duplicar.`);
+      return id;
+    }
     showToast(
       newOffer.adEvidence
         ? `Oferta "${newOffer.title}" adicionada (anúncios reais da Meta Ad Library).`
@@ -470,6 +492,14 @@ export default function App() {
         ? `Oferta "${newOffer.title}" adicionada (leitura real da página).`
         : `Oferta "${newOffer.title}" adicionada ao catálogo demonstrativo.`
     );
+    return id;
+  };
+
+  /** Atualiza campos do utilizador numa oferta (coleções, notas). */
+  const handleUpdateOffer = (offerId: string, patch: Partial<Pick<WatchedOffer, 'collections' | 'notes'>>) => {
+    const list = offersRef.current.map((o) => (o.id === offerId ? { ...o, ...patch } : o));
+    offersRef.current = list;
+    setOffers(list);
   };
 
   const handleCloneOfferToConception = (offer: WatchedOffer) => {
@@ -1478,6 +1508,7 @@ export default function App() {
                 setMiningHistory((prev) => [entry, ...prev])
               }
               onAddDemoOffer={handleAddOffer}
+              onUpdateOffer={handleUpdateOffer}
               onToggleWatch={handleToggleWatchOffer}
               onGenerateConception={handleCloneOfferToConception}
               onCreateProductFromOffer={handleCreateProductFromOffer}

@@ -76,6 +76,11 @@ export type SyncStatus =
   | { state: 'error'; lastSyncedAt: Date | null; message: string }
   | { state: 'offline'; lastSyncedAt: Date | null };
 
+/** Erro de envio que indica sessão expirada ou revogada (e não uma falha de rede). */
+export function isSessionLostError(message: string | null | undefined): boolean {
+  return !!message && /jwt (expired|is expired)|invalid jwt|invalid refresh token|refresh token not found|session (not found|missing|expired)|auth session missing|401/i.test(message);
+}
+
 export class SyncScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;

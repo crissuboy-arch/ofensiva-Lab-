@@ -11,7 +11,8 @@ export interface CloudBadgeProps {
   onLogout: () => void;
 }
 
-function describe(status: SyncStatus | null): { icon: string; label: string; tone: string } {
+/** Texto do indicador. Só diz "Guardado na conta" depois de um envio que correu bem. */
+export function describeSyncStatus(status: SyncStatus | null): { icon: string; label: string; tone: string } {
   if (!status) return { icon: 'cloud_off', label: 'Só neste dispositivo', tone: 'text-on-surface-variant' };
   switch (status.state) {
     case 'syncing':
@@ -22,6 +23,7 @@ function describe(status: SyncStatus | null): { icon: string; label: string; ton
     case 'offline':
       return { icon: 'cloud_off', label: 'Sem ligação', tone: 'text-on-surface-variant' };
     default:
+      if (!status.lastSyncedAt) return { icon: 'cloud', label: 'Ligado à conta', tone: 'text-on-surface-variant' };
       return { icon: 'cloud_done', label: 'Guardado na conta', tone: 'text-positive' };
   }
 }
@@ -29,7 +31,7 @@ function describe(status: SyncStatus | null): { icon: string; label: string; ton
 export function CloudBadge({ email, status, onSyncNow, onMigrate, onBackup, onLogout }: CloudBadgeProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { icon, label, tone } = describe(status);
+  const { icon, label, tone } = describeSyncStatus(status);
 
   useEffect(() => {
     if (!open) return;

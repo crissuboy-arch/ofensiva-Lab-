@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   CountryName,
   MiningAnalysisEntry,
@@ -7,8 +7,21 @@ import {
 } from '../../types/radar';
 import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
 import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
-import { RealAnalysisPanel } from './RealAnalysisPanel';
-import { AdEvidencePanel } from './AdEvidencePanel';
+import {
+  DEFAULT_FILTERS,
+  allCollections,
+  buildShowcase,
+  filterOffers,
+  hasActiveFilters,
+  offerLanguage,
+  sortOffers,
+  type LibraryFilters,
+  type LibrarySort,
+} from '../../lib/mining/library';
+import { OfferCard, canAnalyze, type OfferCardActions } from '../mining/OfferCard';
+import { MiningShowcase } from '../mining/MiningShowcase';
+import { OfferDetailDrawer } from '../mining/OfferDetailDrawer';
+import { OfferCompareDialog } from '../mining/OfferCompareDialog';
 import { getSessionToken, searchAdsForReal } from '../../lib/mining/searchAdsClient';
 import { offersFromAds } from '../../lib/mining/offersFromAds';
 import {
@@ -18,6 +31,8 @@ import {
 } from '../../lib/mining/analysisTypes';
 
 const AD_COUNTRY: Record<string, AdLibraryCountry> = { Portugal: 'PT', Brasil: 'BR', Espanha: 'ES' };
+const PAGE_SIZE = 12;
+const MAX_COMPARE = 3;
 const MAX_SEARCH_COST = (ADS_PER_SEARCH * APIFY_PRICE_PER_AD_USD).toFixed(2).replace('.', ',');
 
 /** "Hoje, 11:20", "Ontem, 18:40" ou "02/12, 09:15". */
@@ -42,6 +57,9 @@ export interface MiningFormState {
   category: string;
   priceRange: 'all' | 'under-19' | '20-29' | '30-plus';
   platform: 'Todas' | MiningPlatform;
+  /** Filtros da biblioteca (mantêm-se ao navegar entre secções). */
+  library?: LibraryFilters;
+  sort?: LibrarySort;
 }
 
 interface MiningViewProps {
@@ -50,7 +68,9 @@ interface MiningViewProps {
   onChangeFormState: (next: MiningFormState) => void;
   analysisHistory: MiningAnalysisEntry[];
   onAddHistoryEntry: (entry: MiningAnalysisEntry) => void;
-  onAddDemoOffer: (offer: WatchedOffer) => void;
+  /** Junta a oferta à biblioteca e devolve o id final (pode ser o de uma oferta já existente). */
+  onAddDemoOffer: (offer: WatchedOffer) => string | void;
+  onUpdateOffer: (offerId: string, patch: Partial<Pick<WatchedOffer, 'collections' | 'notes'>>) => void;
   onToggleWatch: (offerId: string) => void;
   onGenerateConception: (offer: WatchedOffer) => void;
   onCreateProductFromOffer: (offer: WatchedOffer) => void;
@@ -64,59 +84,46 @@ export const MiningView: React.FC<MiningViewProps> = ({
   analysisHistory,
   onAddHistoryEntry,
   onAddDemoOffer,
+  onUpdateOffer,
   onToggleWatch,
   onGenerateConception,
   onCreateProductFromOffer,
   onBackToOverview,
 }) => {
-  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(offers[0]?.id || null);
+  /** Oferta aberta no painel de detalhes (null = fechado). */
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const libraryRef = useRef<HTMLElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [demoUrlNotice, setDemoUrlNotice] = useState<string | null>(null);
   /** Pesquisa paga à espera de confirmação do utilizador. */
   const [pendingAdSearch, setPendingAdSearch] = useState<{ query: string; country: AdLibraryCountry } | null>(null);
 
-  const categories = useMemo(() => {
-    const unique = Array.from(new Set(offers.map((o) => o.niche)));
-    return ['Todas', ...unique];
-  }, [offers]);
+  const filters = formState.library ?? DEFAULT_FILTERS;
+  const sort = formState.sort ?? 'recent';
+  const setFilters = (patch: Partial<LibraryFilters>) => {
+    setVisibleCount(PAGE_SIZE);
+    onChangeFormState({ ...formState, library: { ...filters, ...patch } });
+  };
+  const filtersActive = hasActiveFilters(filters);
 
-  const filteredOffers = useMemo(() => {
-    const kw = formState.keyword.trim().toLowerCase();
-    return offers.filter((offer) => {
-      if (formState.country !== 'Todos' && offer.countryName !== formState.country) {
-        return false;
-      }
-      if (formState.category !== 'Todas' && offer.niche !== formState.category) {
-        return false;
-      }
-      if (formState.platform !== 'Todas' && offer.platform !== formState.platform) {
-        return false;
-      }
-      if (formState.priceRange === 'under-19' && offer.priceNumericEur > 19) return false;
-      if (
-        formState.priceRange === '20-29' &&
-        (offer.priceNumericEur < 20 || offer.priceNumericEur > 29)
-      ) {
-        return false;
-      }
-      if (formState.priceRange === '30-plus' && offer.priceNumericEur < 30) return false;
+  const niches = useMemo(() => Array.from(new Set(offers.map((o) => o.niche))).sort((a, b) => a.localeCompare(b, 'pt')), [offers]);
+  const languages = useMemo(
+    () => Array.from(new Set(offers.map(offerLanguage).filter((l): l is string => !!l))).sort(),
+    [offers]
+  );
+  const collections = useMemo(() => allCollections(offers), [offers]);
+  const showcase = useMemo(() => buildShowcase(offers), [offers]);
+  const libraryOffers = useMemo(() => sortOffers(filterOffers(offers, filters), sort), [offers, filters, sort]);
+  const compared = useMemo(
+    () => compareIds.map((id) => offers.find((o) => o.id === id)).filter((o): o is WatchedOffer => !!o),
+    [compareIds, offers]
+  );
 
-      if (kw) {
-        const haystack = [
-          offer.title,
-          offer.niche,
-          offer.promise,
-          offer.mechanism,
-          offer.targetAudience || '',
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(kw)) return false;
-      }
-      return true;
-    });
-  }, [offers, formState]);
+  const scrollToLibrary = () => libraryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const activeOffer = useMemo(
     () => offers.find((o) => o.id === selectedOfferId) || null,
@@ -125,7 +132,11 @@ export const MiningView: React.FC<MiningViewProps> = ({
 
   const handleAnalyzeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
-    const rawUrl = formState.urlInput.trim();
+    await analyzeUrl(formState.urlInput.trim());
+  };
+
+  /** Leitura real de um URL (servidor + IA); sem sessão, cria um exemplo fictício identificado. */
+  const analyzeUrl = async (rawUrl: string) => {
     setDemoUrlNotice(null);
 
     if (!rawUrl) {
@@ -153,13 +164,8 @@ export const MiningView: React.FC<MiningViewProps> = ({
     const real = await analyzeUrlForReal(rawUrl);
     if (real.ok) {
       const realId = `oferta-real-${Date.now()}`;
-      const offer = offerFromAnalysis(real.data, {
-        id: realId,
-        fallbackImageUrl: DEMO_IMAGE_URL,
-        platform: formState.platform === 'Todas' ? undefined : formState.platform,
-        niche: formState.category === 'Todas' ? undefined : formState.category,
-      });
-      onAddDemoOffer(offer);
+      const offer = offerFromAnalysis(real.data, { id: realId, fallbackImageUrl: DEMO_IMAGE_URL });
+      const finalId = onAddDemoOffer(offer) || realId;
       onAddHistoryEntry({
         id: `hist-${Date.now()}`,
         type: 'url',
@@ -171,9 +177,9 @@ export const MiningView: React.FC<MiningViewProps> = ({
         createdAt: new Date().toISOString(),
         resultCount: 1,
         modeLabel: real.data.ai ? 'Leitura real + IA' : 'Leitura real (sem IA)',
-        offerId: realId,
+        offerId: finalId,
       });
-      setSelectedOfferId(realId);
+      setSelectedOfferId(finalId);
       setIsLoading(false);
       setDemoUrlNotice(
         real.data.ai
@@ -194,8 +200,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
       const demoId = `oferta-demo-${Date.now()}`;
       const selectedCountry =
         formState.country === 'Todos' ? 'Portugal' : formState.country;
-      const selectedNiche =
-        formState.category === 'Todas' ? 'Produtividade' : formState.category;
+      const selectedNiche = filters.niche === 'Todas' ? 'Produtividade' : filters.niche;
 
       const fictionalOffer: WatchedOffer = {
         id: demoId,
@@ -204,8 +209,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
         countryCode:
           selectedCountry === 'Brasil' ? 'BR' : selectedCountry === 'Espanha' ? 'ES' : 'PT',
         countryName: selectedCountry,
-        platform:
-          formState.platform === 'Todas' ? 'Página Direta / SEO' : formState.platform,
+        platform: 'Página Direta / SEO',
         priceDisplay:
           selectedCountry === 'Brasil' ? 'BR · R$ 37 (Exemplo)' : `${selectedCountry === 'Espanha' ? 'ES' : 'PT'} · € 24 (Exemplo)`,
         priceNumericEur: 24,
@@ -289,7 +293,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
     }
     const found = offersFromAds(result.data, { idPrefix: `oferta-ads-${Date.now()}`, fallbackImageUrl: DEMO_IMAGE_URL });
     // handleAddOffer coloca cada oferta no topo: adiciona do fim para o início para manter a ordem.
-    [...found].reverse().forEach(onAddDemoOffer);
+    const ids = [...found].reverse().map((o) => onAddDemoOffer(o) || o.id).reverse();
     onAddHistoryEntry({
       id: `hist-${Date.now()}`,
       type: 'search',
@@ -301,11 +305,12 @@ export const MiningView: React.FC<MiningViewProps> = ({
       createdAt: new Date().toISOString(),
       resultCount: found.length,
       modeLabel: 'Meta Ad Library (Apify)',
-      offerId: found[0]?.id,
+      offerId: ids[0],
     });
-    // Mostra os resultados: limpa filtros que os poderiam esconder (a palavra-chave mantém-se).
-    onChangeFormState({ ...formState, category: 'Todas', platform: 'Todas', priceRange: 'all' });
-    if (found[0]) setSelectedOfferId(found[0].id);
+    // Mostra os resultados na biblioteca: só as ofertas desta pesquisa, por anúncios verificados.
+    onChangeFormState({ ...formState, library: { ...DEFAULT_FILTERS, text: query, source: 'ads' }, sort: 'ads' });
+    setVisibleCount(PAGE_SIZE);
+    if (ids[0]) setSelectedOfferId(ids[0]);
     const cost = result.data.estimatedCostUsd.toFixed(3).replace('.', ',');
     setDemoUrlNotice(
       result.data.ads.length
@@ -315,6 +320,9 @@ export const MiningView: React.FC<MiningViewProps> = ({
   };
 
   const filterCatalog = () => {
+    const nextFilters: LibraryFilters = { ...filters, text: formState.keyword.trim(), source: 'demo' };
+    onChangeFormState({ ...formState, library: nextFilters });
+    setVisibleCount(PAGE_SIZE);
     setIsLoading(true);
 
     setTimeout(() => {
@@ -323,28 +331,23 @@ export const MiningView: React.FC<MiningViewProps> = ({
         type: 'search',
         query: formState.keyword.trim() || 'Todas as oportunidades filtradas',
         country: formState.country,
-        category: formState.category,
-        platform: formState.platform,
+        category: nextFilters.niche,
+        platform: nextFilters.platform,
         timestamp: 'Agora mesmo',
         createdAt: new Date().toISOString(),
-        resultCount: filteredOffers.length,
+        resultCount: filterOffers(offers, nextFilters).length,
         modeLabel: 'Catálogo demonstrativo',
       });
       setIsLoading(false);
+      scrollToLibrary();
     }, 350);
   };
 
   const handleResetFilters = () => {
     setErrorMessage(null);
     setDemoUrlNotice(null);
-    onChangeFormState({
-      ...formState,
-      keyword: '',
-      country: 'Todos',
-      category: 'Todas',
-      priceRange: 'all',
-      platform: 'Todas',
-    });
+    setVisibleCount(PAGE_SIZE);
+    onChangeFormState({ ...formState, library: DEFAULT_FILTERS });
   };
 
   const handleApplyHistory = (entry: MiningAnalysisEntry) => {
@@ -358,14 +361,38 @@ export const MiningView: React.FC<MiningViewProps> = ({
         setSelectedOfferId(entry.offerId);
       }
     } else {
+      const query = entry.query === 'Todas as oportunidades filtradas' ? '' : entry.query;
       onChangeFormState({
         ...formState,
-        keyword: entry.query === 'Todas as oportunidades filtradas' ? '' : entry.query,
-        country: (entry.country as MiningFormState['country']) || 'Todos',
-        category: entry.category || 'Todas',
-        platform: (entry.platform as MiningFormState['platform']) || 'Todas',
+        keyword: query,
+        library: { ...DEFAULT_FILTERS, text: query, source: entry.modeLabel.startsWith('Meta') ? 'ads' : 'all' },
       });
+      setVisibleCount(PAGE_SIZE);
+      scrollToLibrary();
     }
+  };
+
+  const toggleCompare = useCallback((id: string) => {
+    setCompareIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= MAX_COMPARE ? ids : [...ids, id]));
+  }, []);
+
+  const analyzeOffer = (offer: WatchedOffer) => {
+    if (!canAnalyze(offer) || isLoading) return;
+    onChangeFormState({ ...formState, urlInput: offer.url });
+    setSelectedOfferId(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void analyzeUrl(offer.url);
+  };
+
+  const cardActions: OfferCardActions = {
+    onOpen: (o) => setSelectedOfferId(o.id),
+    onToggleWatch,
+    onAnalyze: analyzeOffer,
+    onBuild: onGenerateConception,
+    onToggleCompare: toggleCompare,
+    isCompared: (id) => compareIds.includes(id),
+    compareFull: compareIds.length >= MAX_COMPARE,
+    busy: isLoading,
   };
 
   return (
@@ -470,6 +497,17 @@ export const MiningView: React.FC<MiningViewProps> = ({
                 placeholder="Ex.: Planilha, Notion, Prompts, Sono..."
                 className="flex-1 rounded bg-surface-container border border-outline-variant px-3 py-2 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
+              <select
+                aria-label="País dos anúncios"
+                value={formState.country}
+                onChange={(e) => onChangeFormState({ ...formState, country: e.target.value as MiningFormState['country'] })}
+                className="rounded bg-surface-container border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+              >
+                <option value="Todos">Todos os países</option>
+                <option value="Portugal">Portugal</option>
+                <option value="Brasil">Brasil</option>
+                <option value="Espanha">Espanha</option>
+              </select>
               <button
                 type="submit"
                 disabled={isLoading}
@@ -507,84 +545,6 @@ export const MiningView: React.FC<MiningViewProps> = ({
           </form>
         </div>
 
-        {/* Filters Row: Country, Category, Price, Platform */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
-          <label className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm text-on-surface-variant">País</span>
-            <select
-              value={formState.country}
-              onChange={(e) =>
-                onChangeFormState({
-                  ...formState,
-                  country: e.target.value as MiningFormState['country'],
-                })
-              }
-              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
-            >
-              <option value="Todos">Todos os países</option>
-              <option value="Portugal">Portugal</option>
-              <option value="Brasil">Brasil</option>
-              <option value="Espanha">Espanha</option>
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm text-on-surface-variant">Categoria</span>
-            <select
-              value={formState.category}
-              onChange={(e) =>
-                onChangeFormState({ ...formState, category: e.target.value })
-              }
-              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
-            >
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm text-on-surface-variant">Preço</span>
-            <select
-              value={formState.priceRange}
-              onChange={(e) =>
-                onChangeFormState({
-                  ...formState,
-                  priceRange: e.target.value as MiningFormState['priceRange'],
-                })
-              }
-              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
-            >
-              <option value="all">Qualquer faixa</option>
-              <option value="under-19">Até € 19</option>
-              <option value="20-29">€ 20 – € 29</option>
-              <option value="30-plus">Acima de € 30</option>
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="font-mono text-mono-sm text-on-surface-variant">Plataforma</span>
-            <select
-              value={formState.platform}
-              onChange={(e) =>
-                onChangeFormState({
-                  ...formState,
-                  platform: e.target.value as MiningFormState['platform'],
-                })
-              }
-              className="rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
-            >
-              <option value="Todas">Todas as plataformas</option>
-              <option value="Meta Ad Library">Meta Ad Library</option>
-              <option value="TikTok Ads">TikTok Ads</option>
-              <option value="YouTube Ads">YouTube Ads</option>
-              <option value="Página Direta / SEO">Página Direta / SEO</option>
-            </select>
-          </label>
-        </div>
-
         {/* Explicit Error State Banner */}
         {errorMessage && (
           <div
@@ -596,7 +556,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                 error
               </span>
               <div className="flex flex-col">
-                <span className="font-label text-label-lg">Não foi possível analisar o URL</span>
+                <span className="font-label text-label-lg">Não foi possível concluir o pedido</span>
                 <span className="font-body text-body-md">{errorMessage}</span>
               </div>
             </div>
@@ -633,178 +593,193 @@ export const MiningView: React.FC<MiningViewProps> = ({
         )}
       </section>
 
-      {/* Main Results + Detail Drawer Grid */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-gutter-lg items-start">
-        {/* Left/Center Results & History (7 cols when detail open, or 12 if closed) */}
-        <div className="xl:col-span-7 flex flex-col gap-gutter-lg">
-          <div className="flex items-center justify-between">
-            <h2 className="font-headline text-headline-md text-on-surface">
-              Resultados encontrados ({filteredOffers.length})
-            </h2>
-            {(formState.keyword ||
-              formState.country !== 'Todos' ||
-              formState.category !== 'Todas' ||
-              formState.priceRange !== 'all' ||
-              formState.platform !== 'Todas') && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="font-label text-label-sm text-primary hover:underline"
-              >
-                Limpar filtros
-              </button>
-            )}
-          </div>
+      {/* Vitrine: aparece logo ao entrar (sem filtros ativos) */}
+      {!filtersActive && (
+        <MiningShowcase
+          showcase={showcase}
+          actions={cardActions}
+          onPickNiche={(niche) => {
+            setFilters({ niche });
+            scrollToLibrary();
+          }}
+          onSeeAll={(preset) => {
+            const map: Record<typeof preset, Partial<LibraryFilters>> = {
+              recent: { source: showcase.recentAreDemo ? 'demo' : 'real' },
+              saved: { collection: 'saved' },
+              analyzed: { source: 'url-ai' },
+              ads: { source: 'ads' },
+            };
+            setFilters(map[preset]);
+            if (preset === 'ads') onChangeFormState({ ...formState, library: { ...filters, ...map[preset] }, sort: 'ads' });
+            scrollToLibrary();
+          }}
+        />
+      )}
 
-          {/* Loading State */}
-          {isLoading ? (
-            <div className="flex flex-col gap-gutter-md" aria-busy="true" aria-label="A carregar resultados">
-              {[1, 2].map((n) => (
-                <div
-                  key={n}
-                  className="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm animate-pulse"
-                >
-                  <div className="h-4 w-40 bg-surface-container-high rounded" />
-                  <div className="h-6 w-2/3 bg-surface-container-high rounded" />
-                  <div className="h-12 w-full bg-surface-container-low rounded" />
-                  <div className="h-16 w-full bg-surface-container-low rounded" />
+      {/* Biblioteca completa: pesquisa, filtros, ordenação e carregamento incremental */}
+      <section ref={libraryRef} aria-label="Biblioteca de ofertas" className="flex flex-col gap-gutter-md scroll-mt-20">
+        <header className="flex flex-wrap items-end justify-between gap-gutter-sm">
+          <div>
+            <h2 className="font-headline text-headline-md text-on-surface">Biblioteca de ofertas ({libraryOffers.length})</h2>
+            <p className="font-body text-body-md text-on-surface-variant">
+              Todas as ofertas guardadas na conta e os exemplos do catálogo, cada uma com a origem dos dados à vista.
+            </p>
+          </div>
+          {filtersActive && (
+            <button type="button" onClick={handleResetFilters} className="font-label text-label-sm text-primary hover:underline">
+              Limpar filtros e voltar à vitrine
+            </button>
+          )}
+        </header>
+
+        <div className="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <input
+            type="search"
+            value={filters.text}
+            onChange={(e) => setFilters({ text: e.target.value })}
+            placeholder="Pesquisar na biblioteca por nome, palavra-chave, URL, nicho, coleção ou nota…"
+            aria-label="Pesquisar na biblioteca"
+            className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-sm">
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Origem</span>
+              <select value={filters.source} onChange={(e) => setFilters({ source: e.target.value as LibraryFilters['source'] })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="all">Todas</option>
+                <option value="real">Só dados reais</option>
+                <option value="ads">Anúncios reais (Meta)</option>
+                <option value="url-ai">Leitura real + IA</option>
+                <option value="url">Leitura real (sem IA)</option>
+                <option value="demo">Exemplos fictícios</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Nicho</span>
+              <select value={filters.niche} onChange={(e) => setFilters({ niche: e.target.value })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="Todas">Todos os nichos</option>
+                {niches.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">País</span>
+              <select value={filters.country} onChange={(e) => setFilters({ country: e.target.value })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="Todos">Todos os países</option>
+                <option value="Portugal">Portugal</option>
+                <option value="Brasil">Brasil</option>
+                <option value="Espanha">Espanha</option>
+                <option value="EUA">EUA</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Idioma</span>
+              <select value={filters.language} onChange={(e) => setFilters({ language: e.target.value })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="all">Todos</option>
+                {languages.map((l) => (
+                  <option key={l} value={l}>{l.toUpperCase()}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Plataforma</span>
+              <select value={filters.platform} onChange={(e) => setFilters({ platform: e.target.value })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="Todas">Todas</option>
+                <option value="Meta Ad Library">Meta Ad Library</option>
+                <option value="TikTok Ads">TikTok Ads</option>
+                <option value="YouTube Ads">YouTube Ads</option>
+                <option value="Página Direta / SEO">Página Direta / SEO</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Preço</span>
+              <select value={filters.priceRange} onChange={(e) => setFilters({ priceRange: e.target.value as LibraryFilters['priceRange'] })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="all">Qualquer (inclui sem preço)</option>
+                <option value="under-19">Até € 19</option>
+                <option value="20-29">€ 20 – € 29</option>
+                <option value="30-plus">Acima de € 30</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Descoberta</span>
+              <select value={filters.date} onChange={(e) => setFilters({ date: e.target.value as LibraryFilters['date'] })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="all">Qualquer data</option>
+                <option value="7d">Últimos 7 dias</option>
+                <option value="30d">Últimos 30 dias</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Coleção</span>
+              <select value={filters.collection} onChange={(e) => setFilters({ collection: e.target.value })} className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer">
+                <option value="all">Todas as ofertas</option>
+                <option value="saved">Guardadas (favoritas)</option>
+                {collections.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-mono-sm text-on-surface-variant">Ordenar por</span>
+              <select
+                value={sort}
+                onChange={(e) => onChangeFormState({ ...formState, sort: e.target.value as LibrarySort })}
+                className="w-full rounded bg-surface-container-low border border-outline-variant px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none cursor-pointer"
+              >
+                <option value="recent">Mais recentes</option>
+                <option value="updated">Atualizadas recentemente</option>
+                <option value="ads">Anúncios verificados</option>
+                <option value="price-asc">Preço: menor primeiro</option>
+                <option value="price-desc">Preço: maior primeiro</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-md" aria-busy="true" aria-label="A atualizar a biblioteca">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="bg-surface-container border border-outline-variant rounded-md overflow-hidden animate-pulse">
+                <div className="aspect-[16/9] bg-surface-container-high" />
+                <div className="p-gutter-md flex flex-col gap-2">
+                  <div className="h-3 w-24 bg-surface-container-high rounded" />
+                  <div className="h-5 w-3/4 bg-surface-container-high rounded" />
+                  <div className="h-3 w-1/2 bg-surface-container-low rounded" />
                 </div>
+              </div>
+            ))}
+          </div>
+        ) : libraryOffers.length === 0 ? (
+          <div className="rounded-md border border-dashed border-outline bg-surface-container p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+            <span className="material-symbols-outlined text-[28px] text-on-surface-variant" aria-hidden="true">manage_search</span>
+            <div className="flex flex-col gap-1 max-w-md">
+              <h3 className="font-headline text-headline-md text-on-surface">Nenhuma oferta corresponde aos filtros</h3>
+              <p className="font-body text-body-md text-on-surface-variant">
+                Altere a pesquisa ou os filtros. Ofertas sem preço visível não entram nos filtros de preço.
+              </p>
+            </div>
+            <button type="button" onClick={handleResetFilters} className="px-4 py-2 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg">
+              Repor filtros
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-gutter-md">
+              {libraryOffers.slice(0, visibleCount).map((o) => (
+                <OfferCard key={o.id} offer={o} actions={cardActions} />
               ))}
             </div>
-          ) : filteredOffers.length === 0 ? (
-            /* Empty State */
-            <div className="rounded-md border border-dashed border-outline bg-surface-container p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
-              <div className="w-11 h-11 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center">
-                <span className="material-symbols-outlined text-[22px] text-on-surface-variant">
-                  manage_search
-                </span>
-              </div>
-              <div className="flex flex-col gap-1 max-w-md">
-                <h3 className="font-headline text-headline-md text-on-surface">
-                  Nenhuma oferta corresponde aos filtros
-                </h3>
-                <p className="font-body text-body-md text-on-surface-variant">
-                  Altere a palavra-chave ou reponha os filtros de país, categoria, preço e plataforma para ver os exemplos disponíveis.
-                </p>
-              </div>
+            {visibleCount < libraryOffers.length && (
               <button
                 type="button"
-                onClick={handleResetFilters}
-                className="px-4 py-2 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg"
+                onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                className="self-center px-4 py-2 rounded bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface font-label text-label-lg"
               >
-                Repor filtros
+                Mostrar mais ({libraryOffers.length - visibleCount} restantes)
               </button>
-            </div>
-          ) : (
-            /* Results Cards */
-            <div className="flex flex-col gap-gutter-md">
-              {filteredOffers.map((offer) => {
-                const isSelected = activeOffer?.id === offer.id;
-                return (
-                  <article
-                    key={offer.id}
-                    onClick={() => setSelectedOfferId(offer.id)}
-                    className={`cursor-pointer bg-surface-container border rounded-md p-gutter-lg flex flex-col gap-gutter-md transition-colors ${
-                      isSelected
-                        ? 'border-primary bg-surface-container-high/40'
-                        : 'border-outline-variant hover:border-outline'
-                    }`}
-                  >
-                    <header className="flex flex-wrap items-start justify-between gap-gutter-sm">
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-mono-sm text-on-surface-variant">
-                          <span className="text-primary">{offer.niche}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{offer.countryName || offer.countryCode}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{offer.isFictionalDemo === false ? 'Leitura real' : 'Exemplo fictício'}</span>
-                        </div>
-                        <h3 className="font-headline text-headline-md text-on-surface">
-                          {offer.title}
-                        </h3>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {offer.isWatched && (
-                          <span className="font-label text-label-sm px-2 py-0.5 rounded-sm bg-positive-container text-positive">
-                            Guardada
-                          </span>
-                        )}
-                        <span className="font-mono text-mono-md text-on-surface bg-surface-container-low border border-outline-variant px-2.5 py-1 rounded-sm tabular-nums">
-                          {offer.priceDisplay}
-                        </span>
-                      </div>
-                    </header>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                      <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                        <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                          Público-alvo
-                        </span>
-                        <p className="font-body text-body-md text-on-surface mt-1">
-                          {offer.targetAudience || 'Público digital de entrada'}
-                        </p>
-                      </div>
-
-                      <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                        <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                          Mecanismo apresentado
-                        </span>
-                        <p className="font-body text-body-md text-on-surface mt-1">
-                          {offer.mechanism}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                        Promessa principal
-                      </span>
-                      <p className="font-body text-body-md text-on-surface">{offer.promise}</p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                      <div className="flex flex-col gap-1">
-                        <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                          Estrutura do funil
-                        </span>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          {offer.funnelSteps.join(' → ')}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-col gap-1">
-                        <span className="font-mono text-mono-sm text-positive uppercase">
-                          Oportunidades de diferenciação
-                        </span>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          {(offer.differentiationOpportunities &&
-                            offer.differentiationOpportunities[0]) ||
-                            'Adaptar mecanismo para subnicho específico.'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <footer className="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-mono-sm text-on-surface-variant">
-                        Fonte: {offer.source || `${offer.platform || 'Catálogo'} · Exemplo fictício`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedOfferId(offer.id);
-                        }}
-                        className="font-label text-label-lg text-primary hover:underline"
-                      >
-                        Ver painel de detalhes →
-                      </button>
-                    </footer>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+            )}
+          </>
+        )}
+      </section>
 
           {/* Analysis History Section */}
           <section className="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
@@ -814,7 +789,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                   Histórico de análises
                 </h2>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  Registo das pesquisas e URLs consultados nesta sessão
+                  Pesquisas e URLs consultados, guardados na conta
                 </p>
               </div>
               <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
@@ -854,180 +829,60 @@ export const MiningView: React.FC<MiningViewProps> = ({
               ))}
             </div>
           </section>
+
+      {/* Barra de comparação */}
+      {compareIds.length > 0 && (
+        <div className="fixed bottom-4 right-4 z-40 bg-surface-container-high border border-outline rounded-md shadow-2xl px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+          <span className="font-body text-body-md text-on-surface">{compareIds.length} de {MAX_COMPARE} para comparar</span>
+          <button
+            type="button"
+            disabled={compareIds.length < 2}
+            onClick={() => setShowCompare(true)}
+            className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+          >
+            Comparar
+          </button>
+          <button type="button" onClick={() => setCompareIds([])} className="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+            Limpar
+          </button>
         </div>
+      )}
 
-        {/* Right Detail Panel (5 cols) */}
-        <aside
-          aria-label="Painel de detalhes da oferta"
-          className="xl:col-span-5 xl:sticky xl:top-20 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
-        >
-          {activeOffer ? (
-            <>
-              <header className="flex flex-col gap-1 pb-gutter-md border-b border-outline-variant">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-mono-sm text-primary uppercase">
-                    {activeOffer.niche} · {activeOffer.priceDisplay}
-                  </span>
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
-                    {activeOffer.isFictionalDemo === false ? 'Leitura real' : 'Exemplo fictício'}
-                  </span>
-                </div>
-                <h2 className="font-headline text-headline-lg text-on-surface">
-                  {activeOffer.title}
-                </h2>
-                <p className="font-mono text-mono-sm text-on-surface-variant truncate">
-                  {activeOffer.url}
-                </p>
-              </header>
+      {showCompare && compared.length > 0 && (
+        <OfferCompareDialog
+          offers={compared}
+          onClose={() => setShowCompare(false)}
+          onRemove={(id) => {
+            toggleCompare(id);
+            if (compared.length <= 2) setShowCompare(false);
+          }}
+          onOpen={(o) => {
+            setShowCompare(false);
+            setSelectedOfferId(o.id);
+          }}
+        />
+      )}
 
-              <div className="flex flex-col gap-gutter-sm">
-                {activeOffer.realAnalysis && <RealAnalysisPanel analysis={activeOffer.realAnalysis} />}
-                {activeOffer.adEvidence && (
-                  <AdEvidencePanel
-                    evidence={activeOffer.adEvidence}
-                    onAnalyzeLanding={(url) => {
-                      onChangeFormState({ ...formState, urlInput: url });
-                      setDemoUrlNotice('Página de destino colocada no campo "URL de página de vendas". Clique em "Analisar URL" para a ler com IA.');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  />
-                )}
-
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                  <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Público-alvo{activeOffer.realAnalysis && ' · interpretação da IA'}
-                  </span>
-                  <p className="font-body text-body-md text-on-surface mt-1">
-                    {activeOffer.targetAudience || 'Público digital de entrada'}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                  <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Promessa principal{activeOffer.realAnalysis && ' · interpretação da IA'}
-                  </span>
-                  <p className="font-body text-body-md text-on-surface mt-1">
-                    {activeOffer.promise}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                  <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Mecanismo apresentado{activeOffer.realAnalysis && ' · interpretação da IA'}
-                  </span>
-                  <p className="font-body text-body-md text-on-surface mt-1">
-                    {activeOffer.mechanism}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                  <span className="font-mono text-mono-sm text-on-surface-variant uppercase">
-                    Estrutura do funil
-                  </span>
-                  <ol className="mt-1.5 flex flex-col gap-1">
-                    {activeOffer.funnelSteps.map((step, i) => (
-                      <li
-                        key={i}
-                        className="flex items-center gap-2 font-body text-body-md text-on-surface"
-                      >
-                        <span className="font-mono text-mono-sm text-primary tabular-nums">
-                          0{i + 1}
-                        </span>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div className="p-3 rounded bg-surface-container-low border border-outline-variant">
-                  <span className="font-mono text-mono-sm text-positive uppercase">
-                    Oportunidades de diferenciação
-                  </span>
-                  <ul className="mt-1.5 flex flex-col gap-1.5">
-                    {(
-                      activeOffer.differentiationOpportunities || [
-                        'Criar variação especializada para subnicho específico',
-                        'Simplificar entrega em template pronto a usar',
-                      ]
-                    ).map((opp, idx) => (
-                      <li
-                        key={idx}
-                        className="font-body text-body-md text-on-surface flex items-start gap-2"
-                      >
-                        <span className="text-positive" aria-hidden="true">
-                          •
-                        </span>
-                        <span>{opp}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="flex items-center justify-between font-mono text-mono-sm text-on-surface-variant pt-1">
-                  <span>Fonte da informação</span>
-                  <span className="text-on-surface">
-                    {activeOffer.source || `${activeOffer.platform || 'Catálogo'} · Fictício`}
-                  </span>
-                </div>
-              </div>
-
-              {/* Required 3 Action Buttons */}
-              <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm">
-                <button
-                  type="button"
-                  onClick={() => onToggleWatch(activeOffer.id)}
-                  className={`w-full py-2.5 px-4 rounded border font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors ${
-                    activeOffer.isWatched
-                      ? 'bg-positive-container border-positive/50 text-positive'
-                      : 'bg-surface-container-low border-outline-variant hover:border-outline text-on-surface'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    {activeOffer.isWatched ? 'bookmark_added' : 'bookmark_add'}
-                  </span>
-                  <span>
-                    {activeOffer.isWatched ? 'Oferta guardada (remover)' : 'Guardar oferta'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onGenerateConception(activeOffer)}
-                  className="w-full py-2.5 px-4 rounded bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface font-label text-label-lg inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                    psychology
-                  </span>
-                  <span>Gerar concepção diferenciada</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onCreateProductFromOffer(activeOffer)}
-                  className="w-full py-2.5 px-4 rounded bg-primary text-on-primary hover:opacity-90 font-label text-label-lg inline-flex items-center justify-center gap-2 transition-opacity"
-                >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    rocket_launch
-                  </span>
-                  <span>Criar produto a partir desta oportunidade</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="py-10 text-center flex flex-col items-center gap-2">
-              <span className="material-symbols-outlined text-[28px] text-on-surface-variant">
-                touch_app
-              </span>
-              <h2 className="font-headline text-headline-md text-on-surface">
-                Selecione uma oferta
-              </h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Clique em qualquer cartão à esquerda para inspecionar o funil completo e enviar os dados para os módulos de criação.
-              </p>
-            </div>
-          )}
-        </aside>
-      </section>
+      {activeOffer && (
+        <OfferDetailDrawer
+          offer={activeOffer}
+          history={analysisHistory.filter((h) => h.offerId === activeOffer.id)}
+          collections={collections}
+          busy={isLoading}
+          onClose={() => setSelectedOfferId(null)}
+          onToggleWatch={onToggleWatch}
+          onAnalyze={analyzeOffer}
+          onAnalyzeLanding={(url) => {
+            onChangeFormState({ ...formState, urlInput: url });
+            setSelectedOfferId(null);
+            setDemoUrlNotice('Página de destino colocada no campo "URL de página de vendas". Clique em "Analisar URL" para a ler com IA.');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onGenerateConception={onGenerateConception}
+          onCreateProduct={onCreateProductFromOffer}
+          onUpdateOffer={onUpdateOffer}
+        />
+      )}
     </div>
   );
 };

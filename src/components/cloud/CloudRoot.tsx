@@ -28,6 +28,7 @@ import {
   clearOtherAccountLocalData,
   decideSessionAction,
   installStorageObserver,
+  isSessionLostError,
 } from '../../lib/cloud/sessionFlow';
 import { getSupabaseClient } from '../../lib/supabase/client';
 import { CloudBadge } from './CloudBadge';
@@ -99,15 +100,48 @@ export function CloudRoot() {
     schedulerRef.current = null;
   }, []);
 
+  /** A sessão deixou de existir (expirou, foi revogada ou terminada noutro separador). */
+  const handleSessionLost = useCallback(() => {
+    decidedForUser.current = null;
+    stopSync();
+    setStatus(null);
+    setSession(null);
+    setPhase({ kind: 'login' });
+    void supabase?.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  }, [supabase, stopSync]);
+
+  /** Confirma no servidor se a sessão ainda é válida; se não for, volta ao ecrã de entrada. */
+  const checkSession = useCallback(async () => {
+    if (!supabase || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      if (decidedForUser.current) handleSessionLost();
+      return;
+    }
+    const { error } = await supabase.auth.getUser();
+    if (error && (error.status === 401 || error.status === 403 || isSessionLostError(error.message))) handleSessionLost();
+  }, [supabase, handleSessionLost]);
+
   const startSync = useCallback(
     (s: Session) => {
       stopSync();
-      const scheduler = new SyncScheduler(() => pushLocalToCloud(ctxFor(s)), setStatus);
+      const scheduler = new SyncScheduler(
+        async () => {
+          // Sem sessão não se envia nada (e o indicador não pode dizer "guardado").
+          const { data } = await supabase!.auth.getSession();
+          if (!data.session) throw new Error('Auth session missing');
+          return pushLocalToCloud(ctxFor(s));
+        },
+        (next) => {
+          setStatus(next);
+          if (next.state === 'error' && isSessionLostError(next.message)) void checkSession();
+        }
+      );
       schedulerRef.current = scheduler;
       setStatus({ state: 'idle', lastSyncedAt: null });
       void scheduler.flush(); // envia o que tiver mudado enquanto a app esteve fechada
     },
-    [ctxFor, stopSync]
+    [ctxFor, stopSync, supabase, checkSession]
   );
 
   /** Decide o que fazer para a conta que acabou de entrar. */
@@ -183,16 +217,27 @@ export function CloudRoot() {
   useEffect(() => {
     const uninstall = installStorageObserver(() => schedulerRef.current?.schedule());
     const flush = () => void schedulerRef.current?.flush();
-    const onVisibility = () => document.visibilityState === 'hidden' && flush();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+      else void checkSession();
+    };
+    // Sessão terminada noutro separador: as chaves sb-* do Supabase desaparecem do localStorage.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || (e.key.startsWith('sb-') && e.newValue === null)) void checkSession();
+    };
     window.addEventListener('online', flush);
+    window.addEventListener('focus', checkSession);
+    window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       uninstall();
       window.removeEventListener('online', flush);
+      window.removeEventListener('focus', checkSession);
+      window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVisibility);
       stopSync();
     };
-  }, [stopSync]);
+  }, [stopSync, checkSession]);
 
   if (!supabase) return <App />;
 

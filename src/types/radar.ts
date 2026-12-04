@@ -60,6 +60,14 @@ export interface WatchedOffer {
   realAnalysis?: OfferRealAnalysis;
   /** Só nas ofertas vindas de uma pesquisa real na Meta Ad Library (Apify). */
   adEvidence?: OfferAdEvidence;
+  /** Coleções pessoais do utilizador. */
+  collections?: string[];
+  /** Notas pessoais do utilizador. */
+  notes?: string;
+  /** Quando a oferta entrou na biblioteca (ISO). */
+  discoveredAt?: string;
+  /** Última atualização da oferta (nova leitura ou pesquisa), ISO. */
+  updatedAt?: string;
 }
 
 /** Anúncios reais que sustentam a oferta (observados na Meta Ad Library). */
