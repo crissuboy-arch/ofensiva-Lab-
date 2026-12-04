@@ -93,6 +93,33 @@ const SALES_PAGES_STORAGE_KEY = 'radar_sales_pages_v1';
 const CREATIVE_BRIEFS_STORAGE_KEY = 'radar_creative_briefs_v1';
 const CREATIVES_LIST_STORAGE_KEY = 'radar_creatives_v1';
 const DELIVERABLES_LIST_STORAGE_KEY = 'radar_deliverables_v1';
+const MINED_OFFERS_STORAGE_KEY = 'radar_mined_offers_v1';
+const MINING_HISTORY_STORAGE_KEY = 'radar_mining_history_v1';
+
+/** Lê uma lista guardada; devolve [] se não existir ou estiver ilegível. */
+function loadStoredList<T>(key: string): T[] {
+  try {
+    const saved = localStorage.getItem(key);
+    const parsed = saved ? JSON.parse(saved) : null;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Guarda a lista; não cria a chave só para gravar uma lista vazia. */
+function persistList<T>(key: string, list: T[]) {
+  try {
+    if (list.length === 0 && localStorage.getItem(key) === null) return;
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+// Ofertas e histórico de exemplo: nunca são gravados, só os que o utilizador cria.
+const CATALOG_OFFER_IDS = new Set([...INITIAL_WATCHED_OFFERS, ...EXTRA_MINED_OFFERS].map((o) => o.id));
+const SAMPLE_HISTORY_IDS = new Set(INITIAL_MINING_HISTORY.map((h) => h.id));
 
 function safePersistJson<T>(key: string, value: T) {
   try {
@@ -142,10 +169,16 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Domain state
-  const [offers, setOffers] = useState<WatchedOffer[]>([
+  const [offers, setOffers] = useState<WatchedOffer[]>(() => [
+    // Ofertas mineradas pelo utilizador (guardadas), seguidas do catálogo de exemplos.
+    ...loadStoredList<WatchedOffer>(MINED_OFFERS_STORAGE_KEY).filter((o) => !CATALOG_OFFER_IDS.has(o.id)),
     ...INITIAL_WATCHED_OFFERS,
     ...EXTRA_MINED_OFFERS,
   ]);
+
+  useEffect(() => {
+    persistList(MINED_OFFERS_STORAGE_KEY, offers.filter((o) => !CATALOG_OFFER_IDS.has(o.id)));
+  }, [offers]);
   const [projects, setProjects] = useState<ProductionProject[]>(INITIAL_PROJECTS);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(INITIAL_PROJECTS[0].id);
   const [ideas, setIdeas] = useState<IdeaConcept[]>(INITIAL_IDEAS);
@@ -261,7 +294,14 @@ export default function App() {
     priceRange: 'all',
     platform: 'Todas',
   });
-  const [miningHistory, setMiningHistory] = useState<MiningAnalysisEntry[]>(INITIAL_MINING_HISTORY);
+  const [miningHistory, setMiningHistory] = useState<MiningAnalysisEntry[]>(() => [
+    ...loadStoredList<MiningAnalysisEntry>(MINING_HISTORY_STORAGE_KEY).filter((h) => !SAMPLE_HISTORY_IDS.has(h.id)),
+    ...INITIAL_MINING_HISTORY,
+  ]);
+
+  useEffect(() => {
+    persistList(MINING_HISTORY_STORAGE_KEY, miningHistory.filter((h) => !SAMPLE_HISTORY_IDS.has(h.id)));
+  }, [miningHistory]);
 
   // Seasonal Idea Generator Modal state (persisted temporarily in localStorage)
   const [isSeasonalModalOpen, setIsSeasonalModalOpen] = useState(false);

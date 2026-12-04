@@ -21,6 +21,8 @@ export const RADAR_STORAGE_KEYS = {
   creativeBriefs: 'radar_creative_briefs_v1',
   creatives: 'radar_creatives_v1',
   deliverables: 'radar_deliverables_v1',
+  minedOffers: 'radar_mined_offers_v1',
+  miningHistory: 'radar_mining_history_v1',
 } as const;
 
 export type RadarStorageKeyName = keyof typeof RADAR_STORAGE_KEYS;

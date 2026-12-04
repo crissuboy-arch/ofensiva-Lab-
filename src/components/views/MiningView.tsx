@@ -9,6 +9,18 @@ import { analyzeUrlForReal } from '../../lib/mining/analyzeUrlClient';
 import { offerFromAnalysis } from '../../lib/mining/offerFromAnalysis';
 import { RealAnalysisPanel } from './RealAnalysisPanel';
 
+/** "Hoje, 11:20", "Ontem, 18:40" ou "02/12, 09:15". */
+function formatWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((day(now) - day(d)) / 86_400_000);
+  if (diffDays === 0) return `Hoje, ${time}`;
+  if (diffDays === 1) return `Ontem, ${time}`;
+  return `${d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}, ${time}`;
+}
+
 const DEMO_IMAGE_URL =
   'https://lh3.googleusercontent.com/aida/ALJJyrCd_pOqopO2Opdo2dqEujYDOOtkQbE2UnHZLswsFKT8ffFu-7XX4bLbDQslXhoYsgwDM9XHTCZElxaPa37273IOCM9GH3YYOYwu3mjMfZxK8O61fswgdw2iD9UpthyeDYTt4WuuTETKI1O11NIGROSh1qHhUpw-JC-CZMW6s25LFm5Qjg3U6_kklhknNEWbDmffzI6kCWsVmymQDXyoW1G3IHkLHUASnVZAIBWM8IcMbOkuzjEMMcoQzk0bg6ua05ApV4hz';
 
@@ -143,6 +155,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
         category: offer.niche,
         platform: offer.platform || 'Página Direta / SEO',
         timestamp: 'Agora mesmo',
+        createdAt: new Date().toISOString(),
         resultCount: 1,
         modeLabel: real.data.ai ? 'Leitura real + IA' : 'Leitura real (sem IA)',
         offerId: realId,
@@ -219,6 +232,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
         category: selectedNiche,
         platform: fictionalOffer.platform || 'Página Direta / SEO',
         timestamp: 'Agora mesmo',
+        createdAt: new Date().toISOString(),
         resultCount: 1,
         modeLabel: 'Modo demonstrativo (fictício)',
         offerId: demoId,
@@ -247,6 +261,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
         category: formState.category,
         platform: formState.platform,
         timestamp: 'Agora mesmo',
+        createdAt: new Date().toISOString(),
         resultCount: filteredOffers.length,
         modeLabel: 'Catálogo demonstrativo',
       });
@@ -736,7 +751,7 @@ export const MiningView: React.FC<MiningViewProps> = ({
                     </div>
                     <span className="font-mono text-mono-sm text-on-surface-variant">
                       {entry.country} · {entry.category} · {entry.platform} · {entry.modeLabel} ·{' '}
-                      {entry.timestamp}
+                      {entry.createdAt ? formatWhen(entry.createdAt) : entry.timestamp}
                     </span>
                   </div>
 

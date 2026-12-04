@@ -21,6 +21,8 @@ export type MigrationTable =
   | 'creative_briefs'
   | 'creatives'
   | 'deliverables'
+  | 'mined_offers'
+  | 'mining_history'
   | 'workspace_state';
 
 export interface PlannedRow {
@@ -104,6 +106,8 @@ function emptyRows(): Record<MigrationTable, PlannedRow[]> {
     creative_briefs: [],
     creatives: [],
     deliverables: [],
+    mined_offers: [],
+    mining_history: [],
     workspace_state: [],
   };
 }
@@ -177,6 +181,8 @@ export function planMigration(snapshot: LocalSnapshot): MigrationPlan {
   const briefs = assignIds(K.creativeBriefs, parseList(snapshot, K.creativeBriefs, plan), plan);
   const creatives = assignIds(K.creatives, parseList(snapshot, K.creatives, plan), plan);
   const deliverables = assignIds(K.deliverables, parseList(snapshot, K.deliverables, plan), plan);
+  const minedOffers = assignIds(K.minedOffers, parseList(snapshot, K.minedOffers, plan), plan);
+  const miningHistory = assignIds(K.miningHistory, parseList(snapshot, K.miningHistory, plan), plan);
 
   const productIds = new Set(products.map((p) => p.id));
   const pageIds = new Set(pages.map((p) => p.id));
@@ -236,6 +242,32 @@ export function planMigration(snapshot: LocalSnapshot): MigrationPlan {
     columns: {
       product_id: ref(item.productId, productIds, `deliverables/${id}.productId`, plan),
       project_id: str(item.projectId),
+    },
+    data: item,
+  }));
+
+  plan.rows.mined_offers = minedOffers.map(({ id, item }) => {
+    const analysis = item.realAnalysis as AnyRecord | undefined;
+    return {
+      id,
+      columns: {
+        title: str(item.title) ?? '',
+        source_url: str(item.url),
+        is_fictional_demo: item.isFictionalDemo !== false,
+        is_watched: item.isWatched === true,
+        ai_provider: str(analysis?.aiProvider),
+      },
+      data: item,
+    };
+  });
+
+  plan.rows.mining_history = miningHistory.map(({ id, item }) => ({
+    id,
+    columns: {
+      entry_type: str(item.type),
+      query: str(item.query),
+      mode_label: str(item.modeLabel),
+      offer_id: str(item.offerId),
     },
     data: item,
   }));

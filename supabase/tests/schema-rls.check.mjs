@@ -100,3 +100,24 @@ try {
   await as(A, `insert into public.workspace_state (key, data) values ('chave_invalida', '{}')`);
   fail('check de key aceitou valor inválido');
 } catch { ok('workspace_state só aceita as 3 chaves previstas'); }
+
+// Etapa 5: mineração (só quando as migrações seguintes foram aplicadas)
+if (!process.argv[2]) {
+  for (const table of ['mined_offers', 'mining_history']) {
+    await as(A, `insert into public.${table} (id, data) values ('m1', '{"id":"m1","dono":"A"}')`);
+    await as(B, `insert into public.${table} (id, data) values ('m1', '{"id":"m1","dono":"B"}')`);
+    const seen = await as(B, `select data->>'dono' as dono from public.${table}`);
+    seen.rows.length === 1 && seen.rows[0].dono === 'B' ? ok(`${table}: B só vê as suas linhas`) : fail(`${table}: fuga de dados`);
+    const upd = await as(B, `update public.${table} set data = '{"x":1}' where owner_id = '${A}' returning id`);
+    upd.rows.length === 0 ? ok(`${table}: B não altera linhas de A`) : fail(`${table}: B alterou A`);
+    try {
+      await as(B, `insert into public.${table} (owner_id, id, data) values ('${A}', 'm2', '{}')`);
+      fail(`${table}: B inseriu como A`);
+    } catch { ok(`${table}: B não insere com owner_id de A`); }
+    try {
+      await db.exec('set role anon;');
+      await db.query(`select * from public.${table}`);
+      fail(`${table}: anon leu`);
+    } catch { ok(`${table}: anon sem acesso`); } finally { await db.exec('reset role;'); }
+  }
+}

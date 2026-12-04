@@ -46,7 +46,7 @@ function mem() {
   };
 }
 
-const TABLES = ['creative_briefs', 'creatives', 'deliverables', 'sales_pages', 'products', 'built_offers', 'workspace_state', 'media_assets', 'migration_runs'];
+const TABLES = ['creative_briefs', 'creatives', 'deliverables', 'sales_pages', 'products', 'built_offers', 'mined_offers', 'mining_history', 'workspace_state', 'media_assets', 'migration_runs'];
 
 async function wipeAccount(sb: SupabaseClient, uid: string) {
   for (const table of TABLES) {
@@ -101,6 +101,13 @@ try {
   d1.setItem(K.offerBuilderDraft, JSON.stringify({ step: 'input', promptText: 'olá', creatives: [{ id: 'c', previewUrl: PNG }] }));
   d1.setItem(K.seasonalIdeaForm, JSON.stringify({ countryCode: 'PT', selectedMonths: [11] }));
   d1.setItem(K.conceptionWorkspace, JSON.stringify({ ideaInput: 'ideia', proposals: [] }));
+  d1.setItem(K.minedOffers, JSON.stringify([
+    { id: 'oferta-real-1', title: 'Oferta lida', url: 'https://exemplo.pt', isFictionalDemo: false, isWatched: true,
+      realAnalysis: { observed: { prices: ['€ 27'] }, inferred: null, aiProvider: null, aiError: 'teste' } },
+  ]));
+  d1.setItem(K.miningHistory, JSON.stringify([
+    { id: 'hist-1', type: 'url', query: 'https://exemplo.pt', modeLabel: 'Leitura real (sem IA)', offerId: 'oferta-real-1', createdAt: '2026-12-04T10:00:00Z' },
+  ]));
 
   const ctx1: SyncContext = { supabase: sb, userId: uid, storage: d1, mediaCache: new Map() };
   (await getMigrationStatus(ctx1)) === 'none' ? ok('sem migração anterior') : fail('já havia migração');
@@ -152,7 +159,7 @@ try {
       fail(`restauro diferente em ${key}`);
     }
   }
-  if (identical) ok('restauro noutro dispositivo: as 9 chaves iguais ao original (imagens e ordem incluídas)');
+  if (identical) ok('restauro noutro dispositivo: as 11 chaves iguais ao original (imagens e ordem incluídas)');
   if (restored.warnings.length) info(`avisos do restauro: ${restored.warnings.join(' | ')}`);
 
   const d2push = await pushLocalToCloud({ supabase: sb, userId: uid, storage: d2, mediaCache: new Map() });

@@ -98,6 +98,8 @@ export interface MiningAnalysisEntry {
   resultCount: number;
   modeLabel: string;
   offerId?: string;
+  /** Data real da análise (ISO). As entradas de exemplo só têm o texto em timestamp. */
+  createdAt?: string;
 }
 
 export interface ProductionProject {

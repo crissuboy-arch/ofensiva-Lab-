@@ -18,10 +18,10 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-test('as 9 chaves coincidem com as usadas em src/App.tsx', () => {
+test('as 11 chaves coincidem com as usadas em src/App.tsx', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   const inApp = [...app.matchAll(/_STORAGE_KEY = '([^']+)'/g)].map((m) => m[1]).sort();
-  assert.equal(ALL_RADAR_STORAGE_KEYS.length, 9);
+  assert.equal(ALL_RADAR_STORAGE_KEYS.length, 11);
   assert.deepEqual([...ALL_RADAR_STORAGE_KEYS].sort(), inApp);
 });
 

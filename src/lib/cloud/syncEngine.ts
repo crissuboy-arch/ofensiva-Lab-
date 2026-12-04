@@ -34,8 +34,20 @@ export const TABLE_ORDER: MigrationTable[] = [
   'creative_briefs',
   'creatives',
   'deliverables',
+  'mined_offers',
+  'mining_history',
   'workspace_state',
 ];
+
+/**
+ * Tabelas criadas por migrações posteriores. Enquanto o SQL não for corrido no
+ * projeto, são ignoradas (com aviso) em vez de bloquearem a sincronização.
+ */
+export const OPTIONAL_TABLES: ReadonlySet<MigrationTable> = new Set<MigrationTable>(['mined_offers', 'mining_history']);
+
+export function isMissingTableError(message: string): boolean {
+  return /could not find the table|relation .* does not exist|PGRST205|42P01/i.test(message);
+}
 
 export const LIST_TABLE_TO_KEY: Record<Exclude<MigrationTable, 'workspace_state'>, RadarStorageKey> = {
   products: RADAR_STORAGE_KEYS.productsHub,
@@ -44,6 +56,8 @@ export const LIST_TABLE_TO_KEY: Record<Exclude<MigrationTable, 'workspace_state'
   creative_briefs: RADAR_STORAGE_KEYS.creativeBriefs,
   creatives: RADAR_STORAGE_KEYS.creatives,
   deliverables: RADAR_STORAGE_KEYS.deliverables,
+  mined_offers: RADAR_STORAGE_KEYS.minedOffers,
+  mining_history: RADAR_STORAGE_KEYS.miningHistory,
 };
 
 export const WORKSPACE_KEY_TO_STORAGE: Record<string, RadarStorageKey> = {
@@ -187,10 +201,12 @@ export interface SyncReport {
   mediaUploaded: number;
   mediaReused: number;
   warnings: string[];
+  /** Tabelas opcionais que ainda não existem no projeto (SQL por correr). */
+  missingTables: MigrationTable[];
 }
 
 function emptyReport(): SyncReport {
-  return { upserted: {}, deleted: {}, mediaUploaded: 0, mediaReused: 0, warnings: [] };
+  return { upserted: {}, deleted: {}, mediaUploaded: 0, mediaReused: 0, warnings: [], missingTables: [] };
 }
 
 /** Envia uma imagem (se ainda não existir) e devolve a referência storage://. */
@@ -309,6 +325,29 @@ export async function pushLocalToCloud(ctx: SyncContext): Promise<SyncReport> {
   const manifest = readManifest(ctx.storage, ctx.userId);
 
   for (const table of TABLE_ORDER) {
+    try {
+      await pushTable(ctx, table, plan, manifest, report);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (OPTIONAL_TABLES.has(table) && isMissingTableError(message)) {
+        report.missingTables.push(table);
+        report.warnings.push(`${table}: a tabela ainda não existe no projeto; estes dados ficam só neste dispositivo.`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  return report;
+}
+
+async function pushTable(
+  ctx: SyncContext,
+  table: MigrationTable,
+  plan: ReturnType<typeof planMigration>,
+  manifest: SyncManifest,
+  report: SyncReport
+): Promise<void> {
+  {
     const rows = plan.rows[table];
     // Chave ilegível: não apagar nada da nuvem com base nela.
     const sourceKeyBroken =
@@ -347,7 +386,6 @@ export async function pushLocalToCloud(ctx: SyncContext): Promise<SyncReport> {
     manifest.tables[table] = sourceKeyBroken ? { ...manifest.tables[table], ...diff.nextHashes } : diff.nextHashes;
     writeManifest(ctx.storage, manifest);
   }
-  return report;
 }
 
 // ---------------------------------------------------------------------------
@@ -404,6 +442,8 @@ export interface RestoreResult {
   values: Partial<Record<RadarStorageKey, string>>;
   counts: Record<string, number>;
   warnings: string[];
+  /** Tabelas opcionais que ainda não existem no projeto. */
+  missingTables: MigrationTable[];
 }
 
 /** Lê a conta na nuvem e devolve os valores a gravar no localStorage (não grava). */
@@ -412,9 +452,20 @@ export async function readCloudState(ctx: SyncContext): Promise<RestoreResult> {
   const counts: Record<string, number> = {};
   const values: Partial<Record<RadarStorageKey, string>> = {};
   const cache = new Map<string, string>();
+  const missingTables: MigrationTable[] = [];
 
   for (const table of TABLE_ORDER) {
-    const rows = await fetchAll(ctx, table);
+    let rows: Record<string, unknown>[];
+    try {
+      rows = await fetchAll(ctx, table);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (OPTIONAL_TABLES.has(table) && isMissingTableError(message)) {
+        missingTables.push(table);
+        continue;
+      }
+      throw err;
+    }
     counts[table] = rows.length;
     if (table === 'workspace_state') {
       for (const row of rows) {
@@ -433,7 +484,7 @@ export async function readCloudState(ctx: SyncContext): Promise<RestoreResult> {
     for (const row of ordered) list.push(await internalizeMedia(ctx, row.data, cache, warnings));
     if (rows.length > 0) values[LIST_TABLE_TO_KEY[table as keyof typeof LIST_TABLE_TO_KEY]] = JSON.stringify(list);
   }
-  return { values, counts, warnings };
+  return { values, counts, warnings, missingTables };
 }
 
 /**
@@ -448,7 +499,11 @@ export async function restoreCloudToLocal(ctx: SyncContext): Promise<RestoreResu
   }
   const plan = planMigration(await createLocalSnapshot(ctx.storage));
   const manifest: SyncManifest = { userId: ctx.userId, tables: {} };
-  for (const table of TABLE_ORDER) manifest.tables[table] = diffTable(plan.rows[table], undefined).nextHashes;
+  for (const table of TABLE_ORDER) {
+    // Tabela inexistente na nuvem: nada foi sincronizado; o envio trata disso quando existir.
+    if (result.missingTables.includes(table)) continue;
+    manifest.tables[table] = diffTable(plan.rows[table], undefined).nextHashes;
+  }
   writeManifest(ctx.storage, manifest);
   ctx.storage.setItem(CLOUD_OWNER_KEY, ctx.userId);
   return result;
@@ -498,7 +553,12 @@ export async function runInitialMigration(ctx: SyncContext, backup: LocalSnapsho
     ctx.onProgress?.('A verificar os dados na nuvem…');
     const cloud = await readCloudState(ctx);
     const mismatches: string[] = [];
+    // Chaves cujas tabelas ainda não existem: ficam só locais (e na cópia de segurança).
+    const notInCloud = new Set<string>(
+      [...report.missingTables, ...cloud.missingTables].map((t) => LIST_TABLE_TO_KEY[t as keyof typeof LIST_TABLE_TO_KEY])
+    );
     for (const key of ALL_RADAR_STORAGE_KEYS) {
+      if (notInCloud.has(key)) continue;
       const local = ctx.storage.getItem(key);
       if (local === null) continue;
       let localParsed: unknown;
