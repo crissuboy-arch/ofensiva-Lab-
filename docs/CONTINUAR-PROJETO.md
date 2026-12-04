@@ -88,8 +88,9 @@ docs/                  documentação de cada etapa (ler antes de mexer na área
   - Configuração: framework Vite, `npm ci`, `npm run build`, saída `dist`, Node 22.x.
   - Protegido com login Vercel.
   - **Ainda não há produção nem domínio.**
-  - Preview atual (branch `m7-construtor-ofertas`): PREVIEW_M7
+  - Preview atual (branch `m7-construtor-ofertas`): https://ofensiva-lab-radar-pmfftz7ue-crissuboy-9102s-projects.vercel.app (commit `1d42129`)
   - Preview anterior (M6, commit `af14768`): https://ofensiva-lab-radar-2yoznn631-crissuboy-9102s-projects.vercel.app
+  - O projeto está ligado ao GitHub: cada push de uma branch cria também uma Preview automática (nunca produção).
   - Publicada com a Vercel CLI (`vercel deploy` sem `--prod`) a partir de uma cópia limpa do commit (`git archive`), para não enviar ficheiros `.env`.
   - Atenção: um deploy pela API sem alvo saiu como produção. Foi cancelado antes de ficar pronto. Usar sempre a CLI sem `--prod` para Previews.
   - **Variáveis ainda por definir na Vercel**, a colar pelo dono: as do Supabase (`VITE_…`) e as do servidor (`OPENAI_…`, `APIFY_API_TOKEN`). Sem elas, a Preview abre em modo de exemplo e a leitura real responde "Inicie sessão".
