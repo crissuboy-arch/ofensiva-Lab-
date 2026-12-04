@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "test:sql": "node supabase/tests/schema-rls.check.mjs",
-    "check:remote": "node supabase/tests/remote-check.mjs"
+    "check:remote": "node supabase/tests/remote-check.mjs",
+    "check:remote:auth": "node supabase/tests/remote-auth-check.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

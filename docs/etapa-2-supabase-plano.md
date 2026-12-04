@@ -2,8 +2,18 @@
 
 **Estado:** esquema aprovado em 2026-12-03 e aplicado manualmente pelo utilizador no
 SQL Editor do projeto `zcxnozywfwzgsotvgtad`.
-Verificação remota pendente: `npm run check:remote`, que precisa de `.env.local`.
 A app continua a usar apenas o `localStorage` (`VITE_SUPABASE_ENABLED=false`).
+
+**Validação no projeto real (2026-12-04):**
+- `npm run check:remote`: as 10 tabelas existem e estão fechadas para `anon`. Passou.
+- `npm run check:remote:auth`: 72 de 72 verificações com duas contas de teste (A e B):
+  - login;
+  - perfis criados pelo trigger;
+  - RLS nas 10 tabelas: ver, alterar, apagar e inserir em nome de outro;
+  - FK entre contas e acesso `anon`;
+  - bucket `radar-media`: só a própria pasta, SVG recusado, sem acesso público;
+  - limpeza: ficaram 0 linhas e 0 ficheiros de teste.
+- As credenciais de teste estão em `.env.test.local`, que o Git ignora.
 
 ---
 
